@@ -607,7 +607,7 @@ function settings(ctx, section) {
   return { title: "Settings", html: `<div class="rf-set">${nav}<div class="rf-set-main"><div class="rf-set-head"><div><h1 class="rf-h1">${h1}</h1><p class="rf-sub">${sub}</p></div><button type="button" class="back-btn" data-back aria-label="Go back">${icon("left", 18)} Back</button></div>${body}</div></div>`,
     mount() {
       if (ctx.S.isAdmin && section === "profile") import("./dash.js").then((m) => m.mountRelayCard($("#relayHost"), ctx)).catch(() => {});
-      const save = async (patch, msg = "Saved.") => { try { await st.saveProfile(u.uid, patch); ctx.S.profile = { ...(ctx.S.profile || {}), ...patch }; toast(msg); } catch (x) { toast(fxErr(x)); throw x; } };
+      const save = async (patch, msg = "Saved.") => { try { const saved = await st.saveProfile(u.uid, patch); ctx.S.profile = { ...(ctx.S.profile || {}), ...(saved || patch) }; toast(msg); return saved; } catch (x) { toast(fxErr(x)); throw x; } };
       const lk = $("#lockCard"); if (lk) LOCK.mountCard(lk, ctx.S.user, ctx.logout);
       const del = $("#delAcct"); if (del) del.onclick = () => { const m = modal(`<div class="rf-dlg"><h2>Delete your account?</h2><p class="rf-dlg-p">Our team reviews deletion requests, which takes about a day. Your saved homes, messages and details are removed once it’s approved. You can cancel before then.</p><label class="rf-fl">Type <b>DELETE</b> to confirm<input id="dc" autocomplete="off"></label><div class="rf-dlg-act"><button class="btn" id="dcNo">Keep my account</button><button class="btn red" id="dcYes" disabled>Request deletion</button></div></div>`);
         $("#dc", m.el).oninput = (e) => ($("#dcYes", m.el).disabled = e.target.value.trim() !== "DELETE"); $("#dcNo", m.el).onclick = () => m.close();
