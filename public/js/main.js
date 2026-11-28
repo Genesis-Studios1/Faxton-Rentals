@@ -19,7 +19,8 @@ import "./lightbox.js";
 import { siteFooter, wireFooter } from "./footer.js";
 import { syncPublic } from "./store.js";
 import * as PRES from "./presence.js";
-import { syncPushDevice, removePushDevice, requestPushPermission, pushAvailable } from "./push-notifications.js";
+let pushNotificationsPromise;
+const loadPushNotifications = () => pushNotificationsPromise ||= import("./push-notifications.js");
 
 export const S = { notes: [], evNotes: [], msgNotes: [], shownNotes: new Set(), pendingV: 0, nav: 0, unread: 0, staffUnread: 0, unsubConvs: null, unsubStaffConvs: null, user: null, profile: null, saved: new Set(), ready: false, cleanups: [], ownerUid: null, isOwner: false, isAdmin: false, role: "renter" };
 const app = $("#app");
@@ -607,7 +608,7 @@ async function reauthGoogle(user) {
   if (inAppShell()) { const { idToken, accessToken } = await nativeGoogleToken(); await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken, accessToken || undefined)); return; }
   await reauthenticateWithPopup(user, google);
 }
-const logout = async () => { PRES.stop(); try { await removePushDevice(); } catch {} return signOut(auth); };
+const logout = async () => { PRES.stop(); try { const push = await loadPushNotifications(); await push.removePushDevice(); } catch {} return signOut(auth); };
 // "Are you sure?" before signing out, with a red button.
 function confirmSignOut() {
   return new Promise((res) => {
@@ -626,7 +627,7 @@ function askNotifications() {
   $("#nfNo", m.el).onclick = () => m.close();
   $("#nfYes", m.el).onclick = async () => {
     m.close();
-    const granted = await requestPushPermission();
+    const granted = await push.requestPushPermission();
     toast(granted ? "Notifications are on." : "Notifications could not be enabled. You can try again in your device or browser settings.");
   };
 }
@@ -723,7 +724,16 @@ async function refreshAuthState(u) {
     $$("[data-unread]").forEach((b) => { b.textContent = unreadTxt(n); b.hidden = !n; });
   });
 }
-onAuthStateChanged(auth, async (u) => { try { await refreshAuthState(u); if (u && "Notification" in window && Notification.permission === "granted") void syncPushDevice(u); } catch (e) { console.error(e); } S.ready = true; render(); });
+onAuthStateChanged(auth, async (u) => {
+  try {
+    await refreshAuthState(u);
+    if (u && "Notification" in window && Notification.permission === "granted") {
+      try { const push = await loadPushNotifications(); if (S.user?.uid === u.uid) await push.syncPushDevice(u); }
+      catch (e) { console.warn("[Faxton] Push device sync unavailable", e); }
+    }
+  } catch (e) { console.error(e); }
+  S.ready = true; render();
+});
 // Opening or leaving a chat inside Messages swaps the thread in place (no new page, no new listeners); see views.js messages().
 addEventListener("hashchange", () => { if (AXS?.softNav() || S.msgNav?.(parse().path)) { S.nav++; return; } S.nav++; render(); });
 matchMedia("(max-width: 860px)").addEventListener?.("change", () => render());
