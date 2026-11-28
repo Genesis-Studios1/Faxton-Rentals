@@ -10,8 +10,6 @@ import * as APPS from "./apps.js";
 
 
 
-import * as MYHOME from "./myhome.js";
-import * as LOCK from "./applock.js";
 
 
 
@@ -60,7 +58,7 @@ export async function route(ctx) {
   if (path === "/help") return (await import("./pages.js")).helpPage(ctx);
   if (path === "/messages" || path.startsWith("/messages/")) return messages(ctx, decodeURIComponent(path.split("/")[2] || ""));
   if (path === "/bookings") return bookings(ctx);
-  if (path === "/myhome" || path.startsWith("/myhome/")) return MYHOME.myHomePage(ctx, path.split("/")[2] || "");
+  if (path === "/myhome" || path.startsWith("/myhome/")) return (await import("./myhome.js")).myHomePage(ctx, path.split("/")[2] || "");
   if (path === "/tenants" || path.startsWith("/tenants/")) return (await import("./tenants.js")).tenantsPage(ctx, path.split("/")[2] || "maintenance");
   if (path === "/agreements") return (await import("./tenancy.js")).tenancyPage(ctx);
   if (path === "/agent-access") return (await import("./phase8-agent-access.js")).agentAccessPage(ctx);
@@ -602,7 +600,7 @@ async function settings(ctx, section) {
     mount() {
       if (ctx.S.isAdmin && section === "profile") import("./dash.js").then((m) => m.mountRelayCard($("#relayHost"), ctx)).catch(() => {});
       const save = async (patch, msg = "Saved.") => { try { await st.saveProfile(u.uid, patch); ctx.S.profile = { ...(ctx.S.profile || {}), ...patch }; toast(msg); } catch (x) { toast(fxErr(x)); throw x; } };
-      const lk = $("#lockCard"); if (lk) LOCK.mountCard(lk, ctx.S.user, ctx.logout);
+      const lk = $("#lockCard"); if (lk) import("./applock.js").then((LOCK) => LOCK.mountCard(lk, ctx.S.user, ctx.logout)).catch(() => {});
       const del = $("#delAcct"); if (del) del.onclick = () => { const m = modal(`<div class="rf-dlg"><h2>Delete your account?</h2><p class="rf-dlg-p">Our team reviews deletion requests, which takes about a day. Your saved homes, messages and details are removed once it’s approved. You can cancel before then.</p><label class="rf-fl">Type <b>DELETE</b> to confirm<input id="dc" autocomplete="off"></label><div class="rf-dlg-act"><button class="btn" id="dcNo">Keep my account</button><button class="btn red" id="dcYes" disabled>Request deletion</button></div></div>`);
         $("#dc", m.el).oninput = (e) => ($("#dcYes", m.el).disabled = e.target.value.trim() !== "DELETE"); $("#dcNo", m.el).onclick = () => m.close();
         $("#dcYes", m.el).onclick = async () => { try { const d = { status: "pending", requestedAt: Date.now() }; await st.setDeletion(u.uid, d); ctx.S.profile = { ...(ctx.S.profile || {}), deletion: d }; m.close(); toast("Request sent. We’ll review it within about a day."); ctx.render(); } catch (x) { toast(fxErr(x)); } }; };
