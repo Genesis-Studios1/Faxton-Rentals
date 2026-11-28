@@ -916,3 +916,6 @@ select.ax-input{appearance:none;padding-right:34px;background:var(--ax-surface) 
   .nl-form .nl-feature-row{grid-template-columns:minmax(0,1fr) 76px auto!important}
   .nl-form .nl-section{padding:13px!important}
 }
+
+/* Keep inline SVG icons visible and aligned throughout every staff console. */
+:is(.ax,.ax-fl) .ic{display:inline-block;flex:none;vertical-align:middle;visibility:visible;opacity:1}
