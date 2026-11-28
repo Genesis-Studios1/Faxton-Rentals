@@ -78,9 +78,9 @@ export async function route(ctx) {
   if (path === "/applications") return (await import("./pages.js")).applicationsPage(ctx);
   if (path === "/rentals") return (await import("./pages.js")).rentalPage(ctx);
   if (path === "/documents") return (await import("./pages.js")).documentsPage(ctx);
-  if ((m = path.match(/^\/agent\/([^/]+)$/))) return PG.agentPage(ctx, decodeURIComponent(m[1]));
-  if ((m = path.match(/^\/book\/([^/]+)$/))) return PG.bookPage(ctx, decodeURIComponent(m[1]));
-  if ((m = path.match(/^\/apply\/([^/]+)$/))) return PG.applyPage(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/agent\/([^/]+)$/))) return (await import("./pages.js")).agentPage(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/book\/([^/]+)$/))) return (await import("./pages.js")).bookPage(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/apply\/([^/]+)$/))) return (await import("./pages.js")).applyPage(ctx, decodeURIComponent(m[1]));
   if ((m = path.match(/^\/accept-call\/([^/]+)$/))) { const id = decodeURIComponent(m[1]); setTimeout(() => { ctx.go("#/"); CALLS.answerById(ctx, id, true); }); return { title: "Call", html: `<div class="empty"><h2>Connecting your call…</h2></div>` }; }
   if ((m = path.match(/^\/call\/([^/]+)$/))) { const cid = decodeURIComponent(m[1]); setTimeout(() => ctx.go("#/messages/" + cid)); return { title: "Calls", html: `<div class="empty"><h2>Opening your conversation…</h2></div>` }; }
   if (path === "/settings" || path.startsWith("/settings/")) return settings(ctx, path.split("/")[2] || "profile");
