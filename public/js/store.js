@@ -2,7 +2,7 @@
 import { db } from "./firebase.js";
 import { moveIn as costOf } from "./area.js";
 import { apiConfigured } from "./api-client.js";
-import { getBackendProfile, updateBackendProfile, updateBackendSettings } from "./api-profile.js";
+import { getBackendProfile, updateBackendProfile, updateBackendSettings, setBackendAvatar, uploadBackendProfileImage } from "./api-profile.js";
 import { listBackendSavedProperties, saveBackendProperty, removeBackendSavedProperty } from "./api-saved-properties.js";
 import { createBackendViewing, listBackendViewings, listBackendOwnerViewings, listBackendViewingReschedules, respondBackendViewingReschedule, confirmBackendViewing, declineBackendViewing, cancelBackendViewing } from "./api-viewings.js";
 import { localDateTime, toBackendTourType, toViewingViewModel, toLocalViewingTime } from "./api-viewings-mapper.js";
@@ -104,33 +104,61 @@ export async function getProfile(uid) {
 }
 export async function saveProfile(uid, data) {
   if (apiConfigured()) {
-    // Residence prompts still read the Firebase user document while the profile API
-    // stores only the normalized service area. Keep the full location fields there
-    // so country/state/LGA do not disappear and trigger the prompt on every visit.
     const legacyProfile = {};
-    // These fields remain in the Firebase user document for the auth guard and
-    // role-specific setup screens while the normalized account lives in the API.
-    for (const key of ["country", "state", "city", "lga", "location", "role", "onboarding", "agency", "agentInfo", "homeownerInfo", "tenantInfo", "referralSource", "referralOther"]) {
+    for (const key of ["country", "state", "city", "lga", "location", "role", "onboarding", "agency", "agentInfo", "homeownerInfo", "tenantInfo", "referralSource", "referralOther", "prefs", "notify", "privacy"]) {
       if (data?.[key] !== undefined) legacyProfile[key] = data[key];
     }
-    if (Object.keys(legacyProfile).length) {
-      await setDoc(doc(db, "users", uid), legacyProfile, { merge: true });
+    if (data?.name !== undefined || data?.displayName !== undefined) legacyProfile.name = data.displayName ?? data.name;
+    if (data?.phone !== undefined || data?.phoneNumber !== undefined) legacyProfile.phone = data.phoneNumber ?? data.phone;
+
+    // Compress/validate before uploading so a rejected avatar never creates an orphaned R2 object.
+    let avatarProfile = null;
+    if (typeof data?.photo === "string" && data.photo.startsWith("data:image/")) {
+      if (data.photo.length > 70000) {
+        throw new RangeError("The profile photo is too large after compression. Choose a smaller image.");
+      }
+      const response = await fetch(data.photo);
+      if (!response.ok) throw new Error("The selected profile photo could not be read.");
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/")) throw new TypeError("Choose a valid image for your profile photo.");
+      const file = new File([blob], "profile-photo", { type: blob.type });
+      avatarProfile = await uploadBackendProfileImage(file);
+      if (!avatarProfile?.photo || typeof avatarProfile.photo !== "string") {
+        throw new Error("Faxton could not confirm the saved profile photo.");
+      }
+      // Firestore still powers legacy admin/public-card reads; keep only a small compressed mirror there.
+      legacyProfile.photo = data.photo;
+    } else if (data?.photo === "") {
+      // The backend accepts a null upload reference to remove the current R2 avatar.
+      avatarProfile = await setBackendAvatar(null);
+      legacyProfile.photo = "";
+    } else if (data?.photo !== undefined) {
+      // A remote URL is not accepted as a substitute for the R2 upload workflow.
+      throw new TypeError("Choose the profile photo from your device and try again.");
     }
+
     const changes = {};
     if (data?.name !== undefined || data?.displayName !== undefined) changes.displayName = data.displayName ?? data.name;
     if (data?.phone !== undefined || data?.phoneNumber !== undefined) changes.phoneNumber = data.phoneNumber ?? data.phone;
     if (data?.bio !== undefined) changes.bio = data.bio;
     if (data?.website !== undefined || data?.websiteUrl !== undefined) changes.websiteUrl = data.websiteUrl ?? data.website;
     if (data?.serviceArea !== undefined || data?.area !== undefined || data?.location !== undefined) changes.serviceArea = data.serviceArea ?? data.location ?? data.area;
-    if (Object.keys(changes).length) {
-      try { return await updateBackendProfile(changes); }
-      catch (error) {
-        if (!Object.keys(legacyProfile).length) throw error;
-        console.warn("Residence details are saved; backend profile sync is pending.", error?.message || "");
-        return legacyProfile;
-      }
+
+    let updated = null;
+    if (Object.keys(changes).length) updated = await updateBackendProfile(changes);
+    let settings = null;
+    if (data?.settings && typeof data.settings === "object") settings = await updateBackendSettings(data.settings);
+
+    // Write legacy auth/onboarding fields only after backend profile/settings saves succeed.
+    if (Object.keys(legacyProfile).length) {
+      await setDoc(doc(db, "users", uid), legacyProfile, { merge: true });
     }
-    if (data?.settings && typeof data.settings === "object") return updateBackendSettings(data.settings);
+
+    if (avatarProfile || updated || settings) {
+      // Keep the R2-backed URL as the active profile photo; never let the Firestore data-URL mirror shadow it.
+      return { ...(avatarProfile || {}), ...(updated || {}), ...(settings || {}), ...legacyProfile,
+        ...(avatarProfile?.photo ? { photo: avatarProfile.photo } : {}) };
+    }
     if (Object.keys(legacyProfile).length) return legacyProfile;
     return getBackendProfile();
   }
