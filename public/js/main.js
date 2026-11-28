@@ -1,6 +1,4 @@
-import { detectTenant } from "./myhome.js";
 import * as G from "./gate.js";
-import * as LOCK from "./applock.js";
 import { auth, db, google, reauthenticateWithCredential, reauthenticateWithPopup } from "./firebase.js";
 import { GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithCredential, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification, deleteUser, setPersistence, browserLocalPersistence, browserSessionPersistence }
@@ -10,15 +8,13 @@ import { patch as patchDoc } from "./store.js";
 import { $, $$, esc, icon, logo, initials, toast, friendlyErr, modal } from "./ui.js";
 import { getProfile, getSaved, toggleSaved, getOwnerUid, claimOwnership, watchConversations, watchStaffConversations, watchProfile, watchNotifications, watchAllNotifications, markNotificationRead, markAllNotificationsRead, watchPendingVerifications, deleteProfile, saveProfile, logStaffEvent, watchStaffEvents } from "./store.js";
 import * as V from "./views.js";
-import { startUpdateWatch, stopUpdateWatch, syncShellAutoUpdate } from "./apps.js";
 import { startTour, tourSeen, resetTour } from "./tour.js";
 import { playSound, setSounds } from "./sound.js";
-import { verifyPopup, verifiedPopup, askResidence } from "./onboard.js";
+import { verifiedPopup, askResidence } from "./onboard.js";
 import { resFields } from "./loc.js";
 import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
 import { toBackendOnboardingPayload } from "./api-onboarding-mapper.js";
-import { watchIncoming } from "./calls.js";
 import "./lightbox.js";
 import { siteFooter, wireFooter } from "./footer.js";
 import { syncPublic } from "./store.js";
@@ -27,6 +23,7 @@ import { syncPushDevice, removePushDevice, requestPushPermission, pushAvailable 
 
 export const S = { notes: [], evNotes: [], msgNotes: [], shownNotes: new Set(), pendingV: 0, nav: 0, unread: 0, staffUnread: 0, unsubConvs: null, unsubStaffConvs: null, user: null, profile: null, saved: new Set(), ready: false, cleanups: [], ownerUid: null, isOwner: false, isAdmin: false, role: "renter" };
 const app = $("#app");
+let lockRuntime = null;
 
 // ---------- theme ----------
 export const theme = () => document.documentElement.dataset.theme;
@@ -258,7 +255,7 @@ export async function render() {
   wire();
   scrollTo(0, 0);
   view.mount?.(app, ctx);
-  if (S.user) { startUpdateWatch(S); syncShellAutoUpdate(S.profile?.prefs?.autoUpdate); } else stopUpdateWatch();
+  if (S.user) import("./apps.js").then((APPS) => { if (S.user?.uid !== u.uid) return; APPS.startUpdateWatch(S); APPS.syncShellAutoUpdate(S.profile?.prefs?.autoUpdate); }).catch(() => {});
   // Never start a tour on top of the "Check your email" screen or a legal page; it starts once the account is verified and the real home shows.
   const gated = !!S.user && (G.needsVerify(S.user) || LEGAL_PATHS.includes(path));
   const tk = !S.user || gated ? null : path === "/" ? (S.isAdmin || ROLE_UI[S.role] ? null : "renter") : S.isAdmin && path === "/admin" ? "admin" : ROLE_UI[S.role]?.home === path ? S.role : null;
@@ -702,8 +699,8 @@ async function refreshAuthState(u) {
       if (wasOwner !== S.isOwner || wasRole !== S.role) render();
     });
     // Approved tenants get a My Home dashboard instead of "My rentals". The lookup never holds up sign-in for long.
-    S.tenant = null; if (!S.isAdmin && S.role === "renter") detectTenant(u).then((tenant) => { if (S.user?.uid === u.uid && tenant) { S.tenant = tenant; render(); } }).catch(() => {});
-    S.unsubCalls?.(); S.unsubCalls = watchIncoming({ S, user: u }, S.isAdmin || S.role === "support");
+    S.tenant = null; if (!S.isAdmin && S.role === "renter") import("./myhome.js").then(({ detectTenant }) => detectTenant(u)).then((tenant) => { if (S.user?.uid === u.uid && tenant) { S.tenant = tenant; render(); } }).catch(() => {});
+    S.unsubCalls?.(); S.unsubCalls = null; import("./calls.js").then(({ watchIncoming }) => { if (S.user?.uid !== u.uid) return; S.unsubCalls = watchIncoming({ S, user: u }, S.isAdmin || S.role === "support"); }).catch((error) => console.warn("Incoming-call monitoring could not start.", error?.message || ""));
     S.unsubVerif?.(); S.unsubVerif = null;
     S.unsubStaffEv?.(); S.unsubStaffEv = null; S.unsubStaffConvs?.(); S.unsubStaffConvs = null; S.evNotes = []; S.msgNotes = []; S.staffUnread = 0;
     if (S.isAdmin || S.role === "support") { S.unsubStaffEv = startStaffEvents(u); S.unsubStaffConvs = startStaffMessages(u); }
@@ -711,7 +708,7 @@ async function refreshAuthState(u) {
       if (first && n) toast(`${n} verification request${n > 1 ? "s" : ""} waiting for you.`); else if (!first && grew) toast("New verification request: an agency or agent is waiting for you."); first = false; }); }
   }
   // App lock: ask for the fingerprint once when the app opens (and again after being away; see applock.js).
-  if (u) { if (S.lockedFor !== u.uid) { S.lockedFor = u.uid; LOCK.arm(u, logout); } else LOCK.refreshArm(u, logout); } else S.lockedFor = null;
+  if (u) { import("./applock.js").then((LOCK) => { if (S.user?.uid !== u.uid) return; lockRuntime = LOCK; if (S.lockedFor !== u.uid) { S.lockedFor = u.uid; LOCK.arm(u, logout); } else LOCK.refreshArm(u, logout); }).catch(() => {}); } else { S.lockedFor = null; lockRuntime?.refreshArm(null, logout); }
   S.saved = new Set(u ? S.profile?.saved || [] : await getSaved(u));
   S.unsubConvs?.(); S.unsubConvs = null; S.unread = 0; S.hasConvs = false; S.openChat = "";
   PRES.stop(false);
@@ -738,10 +735,10 @@ new MutationObserver(() => $$(".tbl-wrap table").forEach((t) => { const hd = [..
 (function splash() {
   const el = $("#splash"), root = document.documentElement;
   if (!el || root.classList.contains("no-splash")) return;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, started = performance.now(), MIN = reduce ? 600 : 2500;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, started = performance.now(), MIN = reduce ? 350 : 1500;
   let done = false;
   const finish = () => { if (done) return; done = true; try { sessionStorage.setItem("splashed", "1"); } catch {} el.classList.add("leave"); root.classList.add("ready"); document.dispatchEvent(new Event("splash-done")); setTimeout(() => el.remove(), 1000); };
-  const poll = setInterval(() => { if (S.ready && performance.now() - started >= MIN) { clearInterval(poll); finish(); } }, 100);
+  const poll = setInterval(() => { if (S.ready && el.classList.contains("assets-ready") && performance.now() - started >= MIN) { clearInterval(poll); finish(); } }, 100);
   el.addEventListener("click", () => { if (S.ready) { clearInterval(poll); finish(); } });
   setTimeout(() => { clearInterval(poll); finish(); }, 9000); // never get stuck, even offline
 })();
