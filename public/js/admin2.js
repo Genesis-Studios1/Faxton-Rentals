@@ -120,7 +120,7 @@ function mediaDialog(ctx, l, done) {
   const d = dialog({ title: "Photos and videos", size: "md", icon: "img", body: `<form id="mf">
     <label class="ax-lbl" for="mfi">Photo links (one per line; first photo is the cover)</label>
     <textarea id="mfi" class="ax-input" rows="4" placeholder="https://…">${esc((l.images || []).join("\n"))}</textarea>
-    <p class="ax-muted">Direct photo and video uploads are disabled because Firebase Storage is not configured. Add hosted HTTPS links below.</p>
+    <p class="ax-muted">This editor manages media links on legacy listings. New backend listings use direct photo and video uploads to Cloudflare R2 from the Add listing form.</p>
     <label class="ax-lbl" for="mfv" style="margin-top:12px">Video links (YouTube, Vimeo or direct video URL)</label>
     <textarea id="mfv" class="ax-input" rows="3" placeholder="https://…">${esc((l.videos || []).join("\n"))}</textarea>
     <p class="ax-err" id="mfe" role="alert"></p></form>`, footer: `${btn("Cancel", { attrs: "data-x" })}${btn("Save", { v: "primary", attrs: "data-ok" })}` });
