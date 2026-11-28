@@ -47,6 +47,11 @@ export function toBackendApplicationViewModel(row, listing = {}, profile = {}, t
   if (!row || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(row.id)) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(row.propertyId))) {
     throw new TypeError("The backend returned an invalid rental application.");
   }
+  const snapshot = row.propertySnapshot && typeof row.propertySnapshot === "object" ? row.propertySnapshot : {};
+  const propertyTitle = row.propertyTitle || listing.title || snapshot.title || "Rental property";
+  const propertyCity = row.propertyCity || listing.city || snapshot.city || "";
+  const propertyState = row.propertyState || listing.state || snapshot.state || "";
+  const propertyPrice = Number(listing.price ?? snapshot.priceAmount) || 0;
   const status = APP_STATUS[String(row.status || "").toLowerCase()];
   if (!status) throw new TypeError("The backend returned an unknown application status.");
   const details = {
@@ -57,14 +62,14 @@ export function toBackendApplicationViewModel(row, listing = {}, profile = {}, t
   };
   return {
     id: row.id, _backend: true, uid: row.applicantUserId, listingId: row.propertyId,
-    title: row.propertyTitle || listing.title || "Rental property",
-    area: [row.propertyCity || listing.city, row.propertyState || listing.state].filter(Boolean).join(", ") || listing.area || "",
+    title: propertyTitle,
+    area: [propertyCity, propertyState].filter(Boolean).join(", ") || listing.area || "",
     image: listing.thumb || listing.images?.[0] || "",
     name: profile.name || profile.displayName || "Renter", email: "",
-    phone: row.applicantPhone || "", details, rent: Number(listing.price) || 0,
+    phone: row.applicantPhone || "", details, rent: propertyPrice,
     amount: total, moveIn: row.desiredMoveInDate || "", status,
     currency: row.currency || "NGN", createdAt: row.submittedAt || row.createdAt,
-    updatedAt: row.updatedAt, employmentStatus: row.employmentStatus,
+    updatedAt: row.updatedAt, propertySnapshot: snapshot, employmentStatus: row.employmentStatus,
     incomeBand: row.incomeBand || "", applicantNote: row.applicantNote || "",
     occupantsCount: row.occupantsCount, acceptedOfferId: row.acceptedOfferId || null,
     agreedRentAmount: row.agreedRentAmount == null ? null : Number(row.agreedRentAmount),
