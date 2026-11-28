@@ -317,7 +317,7 @@ export function addProperty(ctx, done) {
     <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px">${btn("Set location on map", { size: "sm", ic: "pin", attrs: "id=npLoc" })}<span class="ax-muted" id="npLocT">Not set yet</span></div></div>
     <div class="ax-field full np-media-field">
       <span>Property photos</span>
-      <p class="ax-muted np-help">Upload JPG, PNG or WebP files (up to 30 photos, 10 MB each). You can also paste image links below.</p>
+      <p class="ax-muted np-help">Upload JPG, PNG or WebP files directly. Up to 30 photos, 10 MB each. Files are stored securely in Cloudflare R2.</p>
       <input class="ax-input np-file-input" id="npPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple>
     </div>
     <div class="ax-field full np-media-field">
