@@ -127,14 +127,8 @@ function mediaDialog(ctx, l, done) {
   $(" [data-ok]".trim(), d.el).onclick = async (e) => {
     const im = lines($("#mfi", d.el).value), vd = lines($("#mfv", d.el).value);
     const err = $("#mfe", d.el); err.textContent = "";
-    const invalid = validateListingMedia(photoFiles, videoFiles, im.length, vd.length);
+    const invalid = validateListingMedia([], [], im.length, vd.length);
     if (invalid) return (err.textContent = invalid);
-    if (videoFiles.length) {
-      try {
-        const durationError = validatePropertyVideoDuration(await readPropertyVideoDuration(videoFiles[0]));
-        if (durationError) return (err.textContent = durationError);
-      } catch (error) { return (err.textContent = error.message || "Could not validate the property video."); }
-    }
     if (!im.length) return (err.textContent = "Add at least one photo link.");
     if (im.some((u) => !/^(https:\/\/|img\/)/.test(u)) || vd.some((u) => !/^https:\/\//.test(u))) return (err.textContent = "Links must start with https://");
     busy(e.currentTarget, true);
