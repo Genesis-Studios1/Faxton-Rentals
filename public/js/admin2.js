@@ -212,6 +212,12 @@ async function addListingDialog(ctx, ls, list) {
     if (im.some((u) => !/^https:\/\//.test(u)) || vd.some((u) => !/^https:\/\//.test(u))) return (err.textContent = "Photo and video links must start with https://");
     const invalid = validateListingMedia(photoFiles, videoFiles, im.length, vd.length);
     if (invalid) return (err.textContent = invalid);
+    if (videoFiles.length) {
+      try {
+        const durationError = validatePropertyVideoDuration(await readPropertyVideoDuration(videoFiles[0]));
+        if (durationError) return (err.textContent = durationError);
+      } catch (error) { return (err.textContent = error.message || "Could not validate the property video."); }
+    }
     if (f.buildingType === "Storey building" && (f.floorNumber === "" || !Number.isInteger(+f.floorNumber) || +f.floorNumber < 0)) return (err.textContent = "Enter the floor number for this storey building. Use 0 for ground floor.");
     const customRows = [...$("#nlCustomFeatures", d.el).querySelectorAll(".nl-feature-row")].map((row) => ({ name: $("[data-feature-name]", row).value, count: $("[data-feature-count]", row).value }));
     let features;
