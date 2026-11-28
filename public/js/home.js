@@ -2,12 +2,8 @@
 // The page frame renders at once with skeleton cards; the listings fill in as soon as they arrive.
 import { $, $$, esc, naira, icon, toast, modal } from "./ui.js";
 import * as st from "./store.js";
-import * as MATCH from "./match.js";
-import * as MYHOME from "./myhome.js";
-import * as APPS from "./apps.js";
 import { AREAS, BUDGETS, CATS, catOf, matchType, listingCard, skeletonCards, emptyState, noHomesState, bindCards, bedsLabel, bathsLabel, placeOf, photosOf, priceOf } from "./cards.js";
 import { ddSelect, ddPanel, mountDd } from "./dd.js";
-import * as SVC from "./services.js";
 import { comboHtml, mountCombo, locFields, mountLoc, placeOpts, stateOpts, matchPlace, findState, norm, NIGERIA } from "./loc.js";
 
 const opts = (list) => list.map(([v, l]) => [String(v), l]);
@@ -51,16 +47,15 @@ export function discover(ctx) {
       <button class="hx-sm-go" aria-label="Search">${icon("arrow", 20, 2)}</button>
     </form>
     <div class="hx-pop rise" style="--d:.2s"><span class="hx-pop-l">Popular locations</span><div class="hx-pop-row">${POP.map(([v, l], i) => `<a class="hx-chip" href="#/search?area=${v}" data-area="${v}">${i === 0 ? icon("pin", 15) : ""}${l}<em></em></a>`).join("")}</div></div>
-    ${MYHOME.homeCard(S)}
+    <div id="hxMyHomeSlot"></div>
     <section class="hx-sec" aria-labelledby="hxFind">
       <div class="hx-sec-head"><div><h2 id="hxFind">Find your kind of home</h2><p>Explore rentals selected for your next move.</p></div>
         <div class="hx-tabs" role="tablist" aria-label="Kind of home">${TABS.map(([v, l], i) => `<button type="button" role="tab" id="hxt${i}" class="${i ? "" : "on"}" aria-selected="${!i}" data-t="${v}" ${i ? 'tabindex="-1"' : ""}>${l}</button>`).join("")}</div>
         <a class="hx-all" href="#/search">View all homes ${icon("arrow", 18)}</a></div>
       <div class="hx-grid" id="hxGrid" role="tabpanel" aria-labelledby="hxt0" aria-live="polite">${skeletonCards(6)}</div>
     </section>
-    ${MATCH.matchBanner("wide")}
-    ${SVC.homeServices()}
-    ${SVC.ownerBanner()}
+    <div id="hxMatchWide"></div>
+    <div id="hxServicesSlot"></div>
     ${APPS.shellInfo() ? "" : `<section class="hx-app hx-app-compact" id="hxApp" aria-labelledby="hxAppH">
       <div class="hx-app-compact-copy">
         <p class="hx-eyebrow light">Faxton Rentals on every device</p>
@@ -78,8 +73,17 @@ export function discover(ctx) {
     const c1 = mountCombo(root, "hxLoc", { free: true, options: locOptions, browse: locBrowse, onPick: (o) => (o1 = o) }), c2 = mountCombo(root, "hxLocM", { free: true, options: locOptions, browse: locBrowse, onPick: (o) => (o2 = o) });
     $("#sb", root).onsubmit = (e) => { e.preventDefault(); c1.commit(); const p = new URLSearchParams(); new FormData(e.target).forEach((v, k) => v && v !== "0" && k !== "area" && p.set(k, v)); Object.entries(placeParams(c1.get(), o1)).forEach(([k, v]) => p.set(k, v)); go(p); };
     $("#sbm", root).onsubmit = (e) => { e.preventDefault(); c2.commit(); const p = new URLSearchParams(); Object.entries(placeParams(c2.get(), o2)).forEach(([k, v]) => p.set(k, v)); go(p); };
-    SVC.bindOwnerBanner(root, ctx);
-    $$("[data-dlnow]", root).forEach((b) => (b.onclick = () => APPS.openDownloadModal(ctx)));
+    // Load secondary homepage features after the main search and navigation are interactive.
+    void import("./match.js").then((m) => { if (root.isConnected) { const slot = $("#hxMatchWide", root); if (slot) slot.innerHTML = m.matchBanner("wide"); } }).catch((e) => console.warn("[Faxton] Smart Match banner unavailable", e));
+    void import("./services.js").then((m) => { if (root.isConnected) { const slot = $("#hxServicesSlot", root); if (slot) { slot.innerHTML = m.homeServices() + m.ownerBanner(); m.bindOwnerBanner(root, ctx); } } }).catch((e) => console.warn("[Faxton] Home services unavailable", e));
+    void import("./apps.js").then((m) => {
+      if (!root.isConnected || m.shellInfo()) return;
+      const slot = $("#hxAppSlot", root); if (!slot) return;
+      slot.innerHTML = `<section class="hx-app hx-app-compact" id="hxApp" aria-labelledby="hxAppH"><div class="hx-app-compact-copy"><p class="hx-eyebrow light">Faxton Rentals on every device</p><h2 id="hxAppH">Your next home search goes with you.</h2><p class="hx-app-p">Browse on the web or get the app for your device. Your conversations and property search stay together.</p></div><button type="button" class="hx-dl" data-dlnow>${icon("download", 18)} Download now</button></section>`;
+      $('[data-dlnow]', slot).forEach((b) => (b.onclick = () => m.openDownloadModal(ctx)));
+      if (ctx.q.to === "app") $("#hxApp", slot)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }).catch((e) => console.warn("[Faxton] App download section unavailable", e));
+    if (S.tenant) void import("./myhome.js").then((m) => { if (root.isConnected && S.tenant) { const slot = $("#hxMyHomeSlot", root); if (slot) slot.innerHTML = m.homeCard(S); } }).catch((e) => console.warn("[Faxton] My Home banner unavailable", e));
     // "Get the app" links land on the app section
     if (ctx.q.to === "app") setTimeout(() => $("#hxApp", root)?.scrollIntoView({ behavior: "smooth", block: "center" }), 450);
     paintHome(ctx, root, pr);
@@ -131,12 +135,13 @@ export function search(ctx) {
       ${ddSelect({ name: "sort", label: "Sort by", ic: "list", options: SORTS, value: f.sort, cls: "dd-chipbtn dd-sort", title: "Sort homes" })}
     </form>
     <div class="hx-active" id="hxAct" aria-label="Active filters"></div>
-    ${MATCH.matchBanner("slim")}
+    <div id="hxMatchSlim"></div>
     <div id="hxRes" aria-live="polite"><div class="hx-grid">${skeletonCards(6)}</div></div>
   </div>`;
   return { title: "Search", html, mount(root) {
     const nav = (patch) => { const next = { ...q, ...patch }, p = new URLSearchParams(); Object.entries(next).forEach(([k, v]) => { if (v == null || v === "" || v === 0 || (v === "0" && k !== "avail")) return; p.set(k, v); }); ctx.go("#/search" + (p.toString() ? "?" + p : "")); };
     mountDd(root, { cleanups: S.cleanups, onSelect: (name, v) => nav({ [name]: v === "recommended" ? "" : v }) });
+    void import("./match.js").then((m) => { if (root.isConnected) { const slot = $("#hxMatchSlim", root); if (slot) slot.innerHTML = m.matchBanner("slim"); } }).catch((e) => console.warn("[Faxton] Smart Match banner unavailable", e));
     const more = $('.dd[data-dd="more"]', root);
     const loc = mountLoc(root, { ids: { country: "sfC", state: "sfS", lga: "sfL" } });
     $("#applyMore", root).onclick = () => { const L = loc.commit(); nav({ country: L.country === NIGERIA ? "" : L.country, state: L.country === NIGERIA ? L.state : "", lga: L.lga, am: $$(".hx-am input:checked", more).map((i) => i.value).join(","), avail: $("#fAvail", root).checked ? "" : "0" }); };
