@@ -204,7 +204,20 @@ async function mapBackendApplications(rows, currentUser = null) {
     if (!listings.has(row.propertyId)) listings.set(row.propertyId, getListing(row.propertyId).catch(() => null));
     if (!profiles.has(row.applicantUserId)) profiles.set(row.applicantUserId, row.applicantUserId === currentUser?.uid ? Promise.resolve({ name: currentUser.displayName || "Renter" }) : getPublic(row.applicantUserId).catch(() => null));
     const [listing, profile] = await Promise.all([listings.get(row.propertyId), profiles.get(row.applicantUserId)]);
-    const l = listing || { id: row.propertyId, title: row.propertyTitle || "Rental property", city: row.propertyCity || "", state: row.propertyState || "", area: [row.propertyCity,row.propertyState].filter(Boolean).join(", "), price: 0, images: [] };
+    const snapshot = row.propertySnapshot && typeof row.propertySnapshot === "object" ? row.propertySnapshot : {};
+    const l = listing || {
+      id: row.propertyId,
+      title: row.propertyTitle || snapshot.title || "Rental property",
+      city: row.propertyCity || snapshot.city || "",
+      state: row.propertyState || snapshot.state || "",
+      area: [row.propertyCity || snapshot.city, row.propertyState || snapshot.state].filter(Boolean).join(", "),
+      price: Number(snapshot.priceAmount) || 0,
+      beds: snapshot.bedrooms ?? null,
+      baths: snapshot.bathrooms ?? null,
+      currency: row.currency || snapshot.currency || "NGN",
+      pricePeriod: snapshot.pricePeriod || "yearly",
+      images: []
+    };
     const total = costOf(l, Number(l.price) || 0).total;
     return toBackendApplicationViewModel(row, l, profile || {}, total);
   }));
