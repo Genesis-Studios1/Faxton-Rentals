@@ -153,11 +153,12 @@ async function loadUsers() { return data.safe("users"); }
 async function addListingDialog(ctx, ls, list) {
   const users = await loadUsers(), me = ctx.S.user.uid;
   const agents = users.filter((u) => ["agent", "agency", "landlord"].includes(u.role) || u.id === me).sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : String(a.name).localeCompare(String(b.name))));
-  const d = dialog({ title: "Add listing", size: "lg", icon: "clipList", body: `<form id="nl" class="ax-form" novalidate>
+  const d = dialog({ title: "Add listing", size: "lg", icon: "clipList", body: `<form id="nl" class="ax-form nl-form" novalidate>
+    <div class="nl-intro full"><span class="nl-intro-icon">${I("home", 20)}</span><div><strong>Bring your property to Faxton</strong><p>Complete the details below. You can add photos and a video before submitting for review.</p></div></div>
     <label class="ax-field full"><span>Title</span><input class="ax-input" name="title" required maxlength="80" placeholder="3 Bedroom Apartment"></label>
     ${locFields({ style: "ax", flow: true, ids: { country: "nlCountry", state: "nlState", lga: "nlLga" }, area: { id: "nlArea", name: "area", label: "Area / neighbourhood", ph: "e.g. Lekki Phase 1" }, cityId: "nlCity" })}
     <label class="ax-field full"><span>Full street address <small>Private — not shown publicly</small></span><input class="ax-input" name="streetAddress" maxlength="240" placeholder="House number, street name and estate"></label>
-    <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px"><button type="button" class="ax-btn" id="nlLoc">Set location on map</button><span class="ax-muted" id="nlLocT">Not set yet</span></div></div>
+    <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px"><button type="button" class="ax-btn" id="nlLoc">${I("mapPin", 16)}<span>Set location on map</span></button><span class="ax-muted" id="nlLocT">Not set yet</span></div></div>
     <label class="ax-field"><span>Yearly rent (₦)</span><input class="ax-input" name="price" type="number" min="0" inputmode="numeric" required></label>
     <label class="ax-field"><span>Property type</span><select class="ax-input" name="type"><option>Apartment</option><option>House</option><option>Duplex</option><option>Studio</option><option>Shortlet</option></select></label>
     <label class="ax-field"><span>House structure</span><select class="ax-input" name="buildingType" id="nlBuildingType"><option value="Bungalow">Bungalow</option><option value="Storey building">Storey building</option><option value="Other">Other</option></select></label>
@@ -169,8 +170,8 @@ async function addListingDialog(ctx, ls, list) {
     <label class="ax-field"><span>Bathrooms</span><input class="ax-input" name="baths" type="number" min="0" max="99" value="2" required></label>
     <label class="ax-field full"><span>Listed by</span><select class="ax-input" name="agent">${agents.map((u) => `<option value="${esc(u.id)}" ${u.id === me ? "selected" : ""}>${esc(u.name || u.email)}${u.id === me ? " (me)" : ""} · ${esc(ROLE_LABEL[roleOf(ctx, u)] || "")}</option>`).join("") || `<option value="${esc(me)}">${esc(meName(ctx))} (me)</option>`}</select></label>
     <label class="ax-field full"><span>Description</span><textarea class="ax-input" name="desc" rows="3" maxlength="800"></textarea></label>
-    <div class="ax-field full" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
-      <strong>Property features</strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Enter how many of each feature the property has. You can add your own too.</small>
+    <div class="ax-field full nl-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
+      <strong class="nl-section-title">${I("checkc", 17)}<span>Property features</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Enter how many of each feature the property has. You can add your own too.</small>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
         <label><span class="ax-lbl">Kitchens</span><input class="ax-input" name="kitchens" type="number" min="0" max="99" value="1"></label>
         <label><span class="ax-lbl">Parlours / living rooms</span><input class="ax-input" name="parlours" type="number" min="0" max="99" value="1"></label>
@@ -179,10 +180,10 @@ async function addListingDialog(ctx, ls, list) {
         <label><span class="ax-lbl">Parking spaces</span><input class="ax-input" name="parking" type="number" min="0" max="99" value="0"></label>
       </div>
       <div id="nlCustomFeatures" style="display:grid;gap:8px;margin-top:10px"></div>
-      <button type="button" class="ax-btn" id="nlAddFeature" style="margin-top:10px">+ Add another feature</button>
+      <button type="button" class="ax-btn" id="nlAddFeature" style="margin-top:10px">${I("plus", 16)}<span>Add another feature</span></button>
     </div>
-    <div class="ax-field full" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
-      <strong>Property photos and video</strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Upload up to 30 photos (10 MB each), plus one MP4 or WebM video longer than 1 minute 30 seconds (up to 250 MB).</small>
+    <div class="ax-field full nl-section nl-media-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
+      <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Upload up to 30 photos (10 MB each), plus one MP4 or WebM video longer than 1 minute 30 seconds (up to 250 MB).</small>
       <label class="ax-lbl" for="nlPhotoFiles">Upload photos</label><input class="ax-input" type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple>
       <label class="ax-lbl" for="nlVideoFile" style="margin-top:10px">Upload one property video</label><input class="ax-input" type="file" id="nlVideoFile" accept="video/mp4,video/webm">
       <p class="ax-muted" id="nlUploadStatus" aria-live="polite"></p>
