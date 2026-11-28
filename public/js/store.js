@@ -2,7 +2,7 @@
 import { db } from "./firebase.js";
 import { moveIn as costOf } from "./area.js";
 import { apiConfigured } from "./api-client.js";
-import { getBackendProfile, updateBackendProfile, updateBackendSettings, setBackendAvatar } from "./api-profile.js";
+import { getBackendProfile, updateBackendProfile, updateBackendSettings, setBackendAvatar, uploadBackendProfileImage } from "./api-profile.js";
 import { listBackendSavedProperties, saveBackendProperty, removeBackendSavedProperty } from "./api-saved-properties.js";
 import { createBackendViewing, listBackendViewings, listBackendOwnerViewings, listBackendViewingReschedules, respondBackendViewingReschedule, confirmBackendViewing, declineBackendViewing, cancelBackendViewing } from "./api-viewings.js";
 import { localDateTime, toBackendTourType, toViewingViewModel, toLocalViewingTime } from "./api-viewings-mapper.js";
