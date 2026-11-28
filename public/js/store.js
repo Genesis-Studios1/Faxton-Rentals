@@ -150,7 +150,7 @@ export async function saveProfile(uid, data) {
 
     if (avatarProfile || updated) {
       // Keep the R2-backed URL as the active profile photo; never let the Firestore data-URL mirror shadow it.
-      return { ...(updated || {}), ...(avatarProfile || {}), ...legacyProfile,
+      return { ...(avatarProfile || {}), ...(updated || {}), ...legacyProfile,
         ...(avatarProfile?.photo ? { photo: avatarProfile.photo } : {}) };
     }
     if (Object.keys(legacyProfile).length) return legacyProfile;
