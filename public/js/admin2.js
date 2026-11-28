@@ -213,8 +213,9 @@ async function addListingDialog(ctx, ls, list) {
     if (!f.title?.trim()) return (err.textContent = "Add a title.");
     { const m = listingLocError(L, f.area); if (m) return (err.textContent = m); }
     if (!(+f.price > 0)) return (err.textContent = "Enter the yearly rent in naira.");
+    if (!photoFiles.length) return (err.textContent = "Upload at least one property photo.");
     if (im.some((u) => !/^https:\/\//.test(u)) || vd.some((u) => !/^https:\/\//.test(u))) return (err.textContent = "Photo and video links must start with https://");
-    const invalid = validateListingMedia([], [], im.length, vd.length);
+    const invalid = validateListingMedia(photoFiles, videoFiles, im.length, vd.length);
     if (invalid) return (err.textContent = invalid);
     if (f.buildingType === "Storey building" && (f.floorNumber === "" || !Number.isInteger(+f.floorNumber) || +f.floorNumber < 0)) return (err.textContent = "Enter the floor number for this storey building. Use 0 for ground floor.");
     const customRows = [...$("#nlCustomFeatures", d.el).querySelectorAll(".nl-feature-row")].map((row) => ({ name: $("[data-feature-name]", row).value, count: $("[data-feature-count]", row).value }));
