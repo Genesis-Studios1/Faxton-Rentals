@@ -3,10 +3,8 @@ import { updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { $, $, esc, naira, short, icon, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
 
-import * as CALLS from "./calls.js";
 import * as AV from "./authviews.js";
 import { locFields, mountLoc, legacyLoc, resFields } from "./loc.js";
-import * as APPS from "./apps.js";
 
 
 
@@ -49,7 +47,7 @@ export async function route(ctx) {
   if (path === "/signup") return AV.authPage(ctx, "signup");
   if (path === "/forgot") return AV.forgotPage(ctx);
   if (path === "/terms" || path === "/privacy" || path === "/license") return (await import("./legal.js")).legalPage(ctx, path.slice(1));
-  if (path === "/download") return APPS.downloadPage(ctx);
+  if (path === "/download") return (await import("./apps.js")).downloadPage(ctx);
   if (path === "/") return HOME.discover(ctx);
   if (path === "/renter-dashboard") return (await import("./renter-dashboard.js")).renterDashboard(ctx);
   if (path === "/search") return HOME.search(ctx);
@@ -74,7 +72,7 @@ export async function route(ctx) {
   if ((m = path.match(/^\/agent\/([^/]+)$/))) return (await import("./pages.js")).agentPage(ctx, decodeURIComponent(m[1]));
   if ((m = path.match(/^\/book\/([^/]+)$/))) return (await import("./pages.js")).bookPage(ctx, decodeURIComponent(m[1]));
   if ((m = path.match(/^\/apply\/([^/]+)$/))) return (await import("./pages.js")).applyPage(ctx, decodeURIComponent(m[1]));
-  if ((m = path.match(/^\/accept-call\/([^/]+)$/))) { const id = decodeURIComponent(m[1]); setTimeout(() => { ctx.go("#/"); CALLS.answerById(ctx, id, true); }); return { title: "Call", html: `<div class="empty"><h2>Connecting your call…</h2></div>` }; }
+  if ((m = path.match(/^\/accept-call\/([^/]+)$/))) { const id = decodeURIComponent(m[1]); setTimeout(async () => { ctx.go("#/"); const CALLS = await import("./calls.js"); CALLS.answerById(ctx, id, true); }); return { title: "Call", html: `<div class="empty"><h2>Connecting your call…</h2></div>` }; }
   if ((m = path.match(/^\/call\/([^/]+)$/))) { const cid = decodeURIComponent(m[1]); setTimeout(() => ctx.go("#/messages/" + cid)); return { title: "Calls", html: `<div class="empty"><h2>Opening your conversation…</h2></div>` }; }
   if (path === "/settings" || path.startsWith("/settings/")) return settings(ctx, path.split("/")[2] || "profile");
   if (path === "/support" || path === "/support/tickets" || path === "/support/suggestions" || path === "/support/data-requests" || path === "/support/services") return (await import("./dash.js")).supportPage(ctx, path.split("/")[2] || "");
@@ -139,7 +137,7 @@ const cacheThread = (cid, list) => { MSG_CACHE.delete(cid); MSG_CACHE.set(cid, l
 const EMOJI = ["😀", "😊", "😍", "👍", "🙏", "🎉", "🏠", "🔑", "📅", "📍", "💬", "✅", "❤️", "😅", "🤝", "👋"];
 async function messages(ctx, cid) {
   const me = ctx.S.user.uid, staff = !!(ctx.S.isAdmin || ctx.S.isOwner || ctx.S.role === "support");
-  const [SAFE, RC] = await Promise.all([import("./safety.js"), import("./receipts.js")]);
+  const [SAFE, RC, CALLS] = await Promise.all([import("./safety.js"), import("./receipts.js"), import("./calls.js")]);
   const getMode = () => { try { return staff && sessionStorage.getItem("msgMode") === "faxton" ? "faxton" : "personal"; } catch { return "personal"; } };
   const html = `<div class="mx-shell ${cid ? "has-chat" : ""}"><aside class="mx-side" id="mxSide"></aside><section class="mx-chat" id="chat"></section></div>`;
   return { title: "Messages", bare: true, bleed: true, html,
@@ -546,7 +544,7 @@ const themeCards = (pref) => `<div class="rf-theme" role="radiogroup" aria-label
 
 async function settings(ctx, section) {
   const u = ctx.S.user, p = ctx.S.profile || {}, role = ctx.S.isOwner ? "owner" : ctx.S.role;
-  const MYDATA = section === "account" ? await import("./mydata.js") : null;
+  const [MYDATA, APPS] = await Promise.all([section === "account" ? import("./mydata.js") : Promise.resolve(null), section === "help" ? import("./apps.js") : Promise.resolve(null)]);
   if (!SET_TITLE[section]) section = "profile";
   const notify = { messages: true, viewings: true, applications: true, payments: true, offers: true, ...(p.notify || {}) }, privacy = { sharePhone: false, sharePrefs: true, showOnline: true, ...(p.privacy || {}) };
   const pr = p.prefs || {}, name = u.displayName || p.name || "", pwd = u.providerData.some((x) => x.providerId === "password"), google = u.providerData.some((x) => x.providerId === "google.com");
@@ -558,7 +556,7 @@ async function settings(ctx, section) {
       <p class="rf-meta" style="margin-top:10px"><span id="dataLast">${lastDl()}</span> We check it’s you first, and keep a note that you downloaded it, never what was in it.</p>
       <div class="rf-actions"><button class="btn ghost" id="dataFix">Ask for a correction</button><a class="btn ghost" href="#/privacy">Read the Privacy Policy</a></div>
       <p class="rf-meta" style="margin-top:6px">To have your account and data deleted, use “Delete account” below.</p>`);
-  const shell = APPS.shellInfo(), autoUpd = !!pr.autoUpdate;
+  const shell = APPS?.shellInfo() || null, autoUpd = !!pr.autoUpdate;
   const updCard = card("App updates", shell ? `You’re using the ${shell.platform.startsWith("mac") ? "Mac" : shell.platform === "windows" ? "Windows" : shell.platform === "android" ? "Android" : "iPhone"} app, version ${esc(shell.version)}.` : "On the web you always get the newest version automatically. Installed apps can update themselves too.",
     `<div class="rf-sw first"><span class="rf-sw-ic">${icon("download", 20, 1.7)}</span><div><b>Automatic updates</b><p>Download new versions as soon as they’re ready.</p></div><button type="button" class="switch ${autoUpd ? "on" : ""}" role="switch" aria-checked="${autoUpd}" id="autoUpd" aria-label="Automatic updates"><i></i></button></div>${shell ? `<div class="rf-actions"><button class="btn" id="chkUpd">Check for updates</button></div>` : ""}`);
   const apCard = card("Theme", "Choose how Faxton Rentals looks on your device.", themeCards(ctx.themePref()));
@@ -656,6 +654,6 @@ async function settings(ctx, section) {
 // The console is a set of modules loaded only for staff: ax.js (components), ax-list.js (list + drawer), admin2.js (pages), dash.js (dashboards).
 async function admin(ctx, sub) {
   if (!ctx.S.isAdmin) return { title: "Admin", html: `<div class="empty"><h2>Admin access required</h2><p>Your account isn’t an administrator. Ask the owner to promote your account.</p><p style="margin-top:14px"><a class="btn" href="#/">Back home</a></p></div>` };
-  if (sub === "get-app") return APPS.installationsPage(ctx);
+  if (sub === "get-app") return (await import("./apps.js")).installationsPage(ctx);
   return (await import("./admin2.js")).route(ctx, sub);
 }
