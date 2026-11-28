@@ -108,6 +108,8 @@ export async function saveProfile(uid, data) {
     for (const key of ["country", "state", "city", "lga", "location", "role", "onboarding", "agency", "agentInfo", "homeownerInfo", "tenantInfo", "referralSource", "referralOther", "prefs", "notify", "privacy"]) {
       if (data?.[key] !== undefined) legacyProfile[key] = data[key];
     }
+    if (data?.name !== undefined || data?.displayName !== undefined) legacyProfile.name = data.displayName ?? data.name;
+    if (data?.phone !== undefined || data?.phoneNumber !== undefined) legacyProfile.phone = data.phoneNumber ?? data.phone;
 
     // Compress/validate before uploading so a rejected avatar never creates an orphaned R2 object.
     let avatarProfile = null;
