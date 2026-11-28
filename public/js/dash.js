@@ -268,7 +268,7 @@ export async function mountRelayCard(host, ctx) {
 export function addProperty(ctx, done) {
   let where = null;
   const amenities = ["Water supply", "Security", "Generator", "Solar / inverter", "Balcony", "Gym", "Wi-Fi"];
-  const d = dialog({ title: "Add a property", size: "lg", icon: "home", body: `<p class="ax-p ax-muted">New listings are reviewed by the Faxton team before they go live.</p><form id="np" class="ax-form" novalidate>
+  const d = dialog({ title: "Add a property", size: "lg", icon: "home", body: `<form id="np" class="ax-form np-form" novalidate><div class="np-intro full"><span class="nl-intro-icon">${I("home", 20)}</span><div><strong>Bring your property to Faxton</strong><p>Complete the details below. Your listing will be reviewed before it goes live.</p></div></div>
     <label class="ax-field full"><span>Title</span><input class="ax-input" name="title" required maxlength="80" placeholder="3 Bedroom Apartment"></label>
     ${locFields({ style: "ax", flow: true, ids: { country: "npCountry", state: "npState", lga: "npLga" }, area: { id: "npArea", name: "area", label: "Area / neighbourhood", ph: "e.g. Lekki Phase 1" }, cityId: "npCity" })}
     <label class="ax-field full"><span>Full street address <small>Private — required for backend listings, never shown publicly</small></span><input class="ax-input" name="streetAddress" maxlength="240" autocomplete="street-address" placeholder="House number, street name and estate"></label>
@@ -291,8 +291,8 @@ export function addProperty(ctx, done) {
     <label class="ax-field"><span>Parking spaces</span><input class="ax-input" name="parking" type="number" min="0" max="50" placeholder="0"></label>
     <label class="ax-field"><span>Size (m²)</span><input class="ax-input" name="sqm" type="number" min="0" placeholder="120"></label>
     <label class="ax-field"><span>Furnishing</span><select class="ax-input" name="furnished"><option value="">Not stated</option><option>Furnished</option><option>Semi-furnished</option><option>Unfurnished</option></select></label>
-    <div class="ax-field full">
-      <span>Room and facility counts</span>
+    <div class="ax-field full nl-section">
+      <strong class="nl-section-title">${I("checkc", 17)}<span>Room and facility counts</span></strong>
       <p class="ax-muted np-help">Enter how many of each feature the property has. Leave a field at zero or blank if it does not apply.</p>
       <div class="np-count-grid">
         <label><span>Kitchens</span><input class="ax-input" name="kitchens" type="number" min="0" max="99" value="1"></label>
@@ -301,13 +301,13 @@ export function addProperty(ctx, done) {
         <label><span>Gardens</span><input class="ax-input" name="gardens" type="number" min="0" max="99" value="0"></label>
       </div>
     </div>
-    <div class="ax-field full">
-      <span>Additional features with quantities</span>
+    <div class="ax-field full nl-section">
+      <strong class="nl-section-title">${I("plus", 17)}<span>Additional features with quantities</span></strong>
       <p class="ax-muted np-help">Add any other feature and set its number, such as balconies, storage rooms or study rooms.</p>
       <div id="npCustomFeatures" class="np-custom-features"></div>
       ${btn("Add a feature", { size: "sm", ic: "plus", attrs: "id=npAddFeature" })}
     </div>
-    <div class="ax-field full"><span>Other amenities</span><div class="ax-am">${amenities.map((a) => `<label><input type="checkbox" name="am" value="${esc(a)}"> ${esc(a)}</label>`).join("")}</div></div>
+    <div class="ax-field full nl-section"><strong class="nl-section-title">${I("tiles", 17)}<span>Other amenities</span></strong><div class="ax-am">${amenities.map((a) => `<label><input type="checkbox" name="am" value="${esc(a)}"> ${esc(a)}</label>`).join("")}</div></div>
     <label class="ax-field"><span>Service charge (₦ / year)</span><input class="ax-input" name="service" type="number" min="0" placeholder="350000"></label>
     <label class="ax-field"><span>Caution deposit (₦, refundable)</span><input class="ax-input" name="deposit" type="number" min="0" placeholder="200000"></label>
     <label class="ax-field"><span>Agency fee (₦, blank is 10%)</span><input class="ax-input" name="agencyFee" type="number" min="0" placeholder="Leave blank for 10%"></label>
@@ -315,13 +315,13 @@ export function addProperty(ctx, done) {
     <label class="ax-field full"><span>Floor plan link <small>Optional</small></span><input class="ax-input" name="floorPlan" type="url" placeholder="https://…"></label>
     <label class="ax-field full"><span>Description</span><textarea class="ax-input" name="desc" rows="3" maxlength="800"></textarea></label>
     <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px">${btn("Set location on map", { size: "sm", ic: "pin", attrs: "id=npLoc" })}<span class="ax-muted" id="npLocT">Not set yet</span></div></div>
-    <div class="ax-field full np-media-field">
-      <span>Property photos</span>
-      <p class="ax-muted np-help">Upload JPG, PNG or WebP files (up to 30 photos, 10 MB each). You can also paste image links below.</p>
+    <div class="ax-field full np-media-field nl-section nl-media-section">
+      <strong class="nl-section-title">${I("img", 17)}<span>Property photos</span></strong>
+      <p class="ax-muted np-help">Upload JPG, PNG or WebP files directly. Up to 30 photos, 10 MB each. Files are stored securely in Cloudflare R2.</p>
       <input class="ax-input np-file-input" id="npPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple>
     </div>
-    <div class="ax-field full np-media-field">
-      <span>Property videos</span>
+    <div class="ax-field full np-media-field nl-section nl-media-section">
+      <strong class="nl-section-title">${I("video", 17)}<span>Property videos</span></strong>
       <p class="ax-muted np-help">Upload one MP4 or WebM video (up to 250 MB). It must be longer than 1 minute 30 seconds.</p>
       <input class="ax-input np-file-input" id="npVideoFiles" type="file" accept="video/mp4,video/webm">
     </div>
@@ -474,6 +474,7 @@ export function addProperty(ctx, done) {
     try {
       const { apiConfigured } = await import("./api-client.js");
       if (apiConfigured()) {
+        if (!photoFiles.length) throw new Error("Upload at least one property photo before submitting your listing.");
         if (f.streetAddress.trim().length < 3) throw new Error("Enter the full private street address, including the house number and street name.");
         if (photoLinks.length || videoLinks.length) throw new Error("For backend listings, use the direct photo and video upload fields.");
         if (videoFiles.some((file) => !["video/mp4", "video/webm"].includes(file.type))) throw new Error("Backend video uploads currently support MP4 and WebM files only.");
@@ -601,27 +602,14 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
   const live = ls.filter(isActive), pend = ls.filter(isPendingL), tenants = apps.filter(approved), occupied = new Set([...tenants.map((a) => a.listingId), ...ls.filter((l) => l.available === false).map((l) => l.id)]);
   const occ = ls.length ? Math.round((occupied.size / ls.length) * 100) : 0, roll = ls.filter((l) => occupied.has(l.id)).reduce((s, l) => s + (+l.price || 0), 0), enq = [...apps, ...views], perL = (id) => enq.filter((x) => x.listingId === id).length;
   const bm = buckets("90"), eS = per(enq, bm), pv = views.filter((v) => v.status === "Requested"), open = offers.filter((o) => !["Accepted", "Declined", "Withdrawn"].includes(o.status) && o.turn === "owner");
+  const props = ls.map((l) => `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Rent" class="al-right"><span class="ax-money">${naira(l.price)}</span></td><td data-label="Enquiries" class="al-right num">${perL(l.id)}</td><td data-role="status" data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : l.archived ? chipFor("listing", "archived") : occupied.has(l.id) ? chipFor("listing", "occupied") : chipFor("listing", "available")}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`);
   const recent = [...apps].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 5);
   const html = `${verifyBanner(ctx, needsV, vst, true)}<div class="ax-attns" style="grid-template-columns:repeat(4,minmax(0,1fr))" data-t="att">${attn({ label: "Applications to review", count: apps.filter((a) => /review/i.test(a.status || "")).length, href: kind === "agency" ? "/agency" : "/portfolio", icon: "doc" })}${attn({ label: "Viewing requests", count: pv.length, href: "/portfolio", icon: "calDots" })}${attn({ label: "Maintenance requests", count: maint.filter((m) => m.status === "Open").length, href: "/tenants/maintenance", icon: "tool" })}${attn({ label: "Offers awaiting your reply", count: open.length, href: "/offers", icon: "tag" })}</div>
     <div class="ax-kpis scroll" data-t="kpis">${kpi({ label: agency ? "Active listings" : "Total listings", value: fmt.num(agency ? live.length : ls.length), count: agency ? live.length : ls.length, sub: `${pend.length} awaiting review`, icon: "home" })}${kpi({ label: "Active tenants", value: fmt.num(tenants.length), count: tenants.length, sub: `${apps.filter((a) => /review/i.test(a.status || "")).length} applications to review`, icon: "users" })}${kpi({ label: "Annual rent roll", value: fmt.nairaC(roll), title: roll ? naira(roll) : "", sub: "from occupied properties", icon: "wallet" })}${kpi({ label: "Occupancy rate", value: occ + "%", sub: `${occupied.size} of ${ls.length} properties`, icon: "chart" })}</div>
     <div class="ax-grid"><div class="ax-c8" data-t="pipe">${card("Enquiries", "Viewing requests and applications each week", barChart([{ name: "Enquiries", data: eS }], bm.map((x) => x.label)))}</div><div class="ax-c4">${card("Occupancy", "Occupied and vacant properties", donut([["Occupied", occupied.size], ["Vacant", Math.max(0, ls.length - occupied.size)]].filter((x) => x[1] > 0), { value: occ + "%", label: "Occupied" }))}</div></div>
-    <div class="ax-grid"><div class="ax-c8" data-t="props">${card("Your properties", `${ls.length} propert${ls.length === 1 ? "y" : "ies"}`, `<div id="ownerPropertyList"></div>`, { pad: false })}</div><div class="ax-c4">${card("Recent applications", "Latest people who applied", recent.length ? `<ul class="ax-chats">${recent.map((a) => `<li>${avatar(a.name, a.uid, 32)}<div><b>${esc(a.name || "Applicant")}</b><small>${esc(a.title || "")}</small></div>${chipFor("application", a.status || "Under review")}</li>`).join("")}</ul>` : empty({ icon: "doc", title: "No applications yet" }), { pad: false })}</div></div>
+    <div class="ax-grid"><div class="ax-c8" data-t="props">${card("Your properties", `${ls.length} propert${ls.length === 1 ? "y" : "ies"}`, miniTable([["Property"], ["Rent / yr", "al-right"], ["Enquiries", "al-right"], ["Status"], [""]], props, empty({ icon: "home", title: "You haven’t added a property yet.", hint: "Choose Add property to get started.", action: btn("Add property", { v: "primary", ic: "plus", attrs: "data-add" }) })), { pad: false })}</div><div class="ax-c4">${card("Recent applications", "Latest people who applied", recent.length ? `<ul class="ax-chats">${recent.map((a) => `<li>${avatar(a.name, a.uid, 32)}<div><b>${esc(a.name || "Applicant")}</b><small>${esc(a.title || "")}</small></div>${chipFor("application", a.status || "Under review")}</li>`).join("")}</ul>` : empty({ icon: "doc", title: "No applications yet" }), { pad: false })}</div></div>
     <div class="ax-grid"><div class="ax-c12" data-t="views">${card("Viewing requests", "Confirm or decline requests", viewReqTable([...views].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 8), empty({ icon: "calDots", title: "No viewing requests yet", hint: "When someone asks to view a home, it appears here." })), { pad: false })}</div></div>`;
   return { html, mount(root) {
-    createList($("#ownerPropertyList", root), {
-      noun: "properties", label: "Your properties", rows: ls, placeholder: "Search properties, areas or status…",
-      tabs: [{ k: "all", label: "All" }, { k: "live", label: "Live", test: isActive }, { k: "pending", label: "Pending", test: isPendingL }, { k: "archived", label: "Archived", test: (l) => !!l.archived }],
-      compare: (a, b) => ms(b.createdAt) - ms(a.createdAt),
-      search: (l) => `${l.title || ""} ${l.area || ""} ${l.city || ""} ${l.status || ""}`,
-      cols: [
-        { k: "property", label: "Property", role: "title", cell: (l) => `<div class="ax-id">${thumb(thumbOf(l), 34)}<div><b>${esc(l.title || "Untitled property")}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div>` },
-        { k: "rent", label: "Rent / yr", pri: 2, sort: (l) => Number(l.price) || 0, cell: (l) => `<span class="ax-money">${naira(l.price)}</span>` },
-        { k: "enquiries", label: "Enquiries", pri: 3, sort: (l) => perL(l.id), cell: (l) => `<span class="num">${perL(l.id)}</span>` },
-        { k: "status", label: "Status", role: "status", cell: (l) => isPendingL(l) ? chipFor("listing", "pending") : l.archived ? chipFor("listing", "archived") : occupied.has(l.id) ? chipFor("listing", "occupied") : chipFor("listing", "available") },
-        { k: "actions", label: "", cell: (l) => `<div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div>` }
-      ],
-      empty: { icon: "home", title: "You haven’t added a property yet.", hint: "Choose Add property to get started.", action: btn("Add property", { v: "primary", ic: "plus", attrs: "data-add" }) }
-    });
     locHandler(ctx, ls, root); wireViews(root, views, () => { const hv = $('[data-t="views"]', root); hv.outerHTML = `<div class="ax-c12" data-t="views">${card("Viewing requests", "Confirm or decline requests", viewReqTable([...views].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 8), ""), { pad: false })}</div>`; wireViews(root, views, () => ctx.render()); });
   } };
 }
@@ -704,7 +692,7 @@ export async function ownerPage(ctx, kind, sub = "") {
   const subt = { landlord: "Here’s what’s happening with your properties.", agency: "Here’s your team’s performance and business overview.", agent: "Your listings, leads and viewings at a glance." }[kind];
   const addBtn = btn("Add property", { v: "primary", ic: "plus", attrs: `id="addp" ${needsV ? 'aria-disabled="true" title="Available once your account is verified"' : ""}` });
   const v = pageView(ctx, { title: kind === "agent" && sub ? TITLE : "Dashboard", eyebrow, sub: kind === "agent" && sub ? "" : `${name ? "Welcome back, " + name + ". " : ""}${subt}`, actions: addBtn, kpis: true, what: "your dashboard", role: kind,
-    cols: [["ls", () => st.myManagedListings(u)], ["apps", () => st.ownerApplications(ctx.S.user)], ["views", () => st.myManagedViewings({ uid: u })], ["offers", () => data.safe("offers", { uid: u })], ["maint", () => data.safe("maintenance", { uid: u })]],
+    cols: [["ls", () => data.safe("listings", { uid: u })], ["apps", () => data.safe("applications", { uid: u })], ["views", () => st.myManagedViewings({ uid: u })], ["offers", () => data.safe("offers", { uid: u })], ["maint", () => data.safe("maintenance", { uid: u })]],
     async render({ ls, apps, views, offers, maint }, { root }) {
       const r = kind === "agent" ? agentDash(ctx, { ls, apps, views, offers }, sub) : kind === "agency" ? agencyPortfolio(ctx, { ls, apps, views, offers, maint }) : portfolio(ctx, { ls, apps, views, offers, maint }, kind);
       return { html: r.html, mount(el) {

@@ -11,7 +11,7 @@ export const counts = {};
 // [route, icon, label, badge key]
 const ADMIN = [
   { l: "", items: [["/admin", "home", "Overview"], ["/admin/queue", "doccheck", "Review queue", "queue"]] },
-  { l: "Marketplace", items: [["/admin/listings", "clipList", "Listings", "listings"], ["/admin/users", "users", "Users", "newusers"], ["/admin/agents", "handshake", "Agents"], ["/admin/verifications", "shield", "Verifications", "verif"]] },
+  { l: "Marketplace", items: [["/admin/listings", "clipList", "Listings", "listings"], ["/admin/property-review", "file-check", "Property review"], ["/admin/users", "users", "Users", "newusers"], ["/admin/account-review", "shield-check", "Account review"], ["/admin/agents", "handshake", "Agents"], ["/admin/verifications", "shield", "Verifications", "verif"]] },
   { l: "Activity", items: [["/admin/applications", "doc", "Applications", "apps"], ["/admin/viewings", "calDots", "Viewings", "sos"], ["/admin/services", "wrench", "Service requests", "svc"], ["/offers", "tag", "Offers", "offers"], ["/tenants", "building", "Tenants", "maint"], ["/admin/payments", "card", "Payments", "proofs"]] },
   { l: "Support", items: [["/admin/support", "chatdots", "Ticket center", "tickets"], ["/messages", "msg", "Messages", "unread"], ["/admin/feedback", "star", "Feedback", "fbk"], ["/admin/suggestions", "chatlines", "Suggestions", "sugg"], ["/admin/data-requests", "download", "Data requests"], ["/admin/user-reports", "flag", "User reports", "reports"]] },
   { l: "Insights", items: [["/admin/reports", "bars3", "Reports"], ["/admin/waitlist", "users", "Website waitlist"]] },
