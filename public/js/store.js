@@ -111,7 +111,6 @@ export async function saveProfile(uid, data) {
 
     // Compress/validate before uploading so a rejected avatar never creates an orphaned R2 object.
     let avatarProfile = null;
-    let photoMirror = null;
     if (typeof data?.photo === "string" && data.photo.startsWith("data:image/")) {
       if (data.photo.length > 70000) {
         throw new RangeError("The profile photo is too large after compression. Choose a smaller image.");
@@ -126,15 +125,10 @@ export async function saveProfile(uid, data) {
         throw new Error("Faxton could not confirm the saved profile photo.");
       }
       // Firestore still powers legacy admin/public-card reads; keep only a small compressed mirror there.
-      photoMirror = data.photo;
-      legacyProfile.photo = photoMirror;
+      legacyProfile.photo = data.photo;
     } else if (data?.photo !== undefined) {
       // A remote URL is not accepted as a substitute for the R2 upload workflow.
       throw new TypeError("Choose the profile photo from your device and try again.");
-    }
-
-    if (Object.keys(legacyProfile).length) {
-      await setDoc(doc(db, "users", uid), legacyProfile, { merge: true });
     }
 
     const changes = {};
@@ -146,11 +140,17 @@ export async function saveProfile(uid, data) {
 
     let updated = null;
     if (Object.keys(changes).length) updated = await updateBackendProfile(changes);
-    if (data?.settings && typeof data.settings === "object") updated = await updateBackendSettings(data.settings);
+    let settings = null;
+    if (data?.settings && typeof data.settings === "object") settings = await updateBackendSettings(data.settings);
 
-    if (avatarProfile || updated) {
+    // Write legacy auth/onboarding fields only after backend profile/settings saves succeed.
+    if (Object.keys(legacyProfile).length) {
+      await setDoc(doc(db, "users", uid), legacyProfile, { merge: true });
+    }
+
+    if (avatarProfile || updated || settings) {
       // Keep the R2-backed URL as the active profile photo; never let the Firestore data-URL mirror shadow it.
-      return { ...(avatarProfile || {}), ...(updated || {}), ...legacyProfile,
+      return { ...(avatarProfile || {}), ...(updated || {}), ...(settings || {}), ...legacyProfile,
         ...(avatarProfile?.photo ? { photo: avatarProfile.photo } : {}) };
     }
     if (Object.keys(legacyProfile).length) return legacyProfile;
