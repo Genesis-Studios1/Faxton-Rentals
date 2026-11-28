@@ -7,20 +7,15 @@ import * as CALLS from "./calls.js";
 import * as AV from "./authviews.js";
 import { locFields, mountLoc, legacyLoc, resFields } from "./loc.js";
 import * as APPS from "./apps.js";
-import * as SAFE from "./safety.js";
-import { openProfile } from "./profile.js";
 
 
 
 import * as MYHOME from "./myhome.js";
 import * as LOCK from "./applock.js";
-import * as MYDATA from "./mydata.js";
 
 
 
-import * as VS from "./viewsafe.js";
 import * as HOME from "./home.js";
-import * as RC from "./receipts.js";
 import * as PRES from "./presence.js";
 import { fxErr, shrinkImage, ask } from "./fx.js";
 import { playSound, soundsOn, setSounds } from "./sound.js";
@@ -98,7 +93,7 @@ export async function route(ctx) {
 
 // ---------- bookings / payments ----------
 async function bookings(ctx) {
-  const PG = await import("./pages.js");
+  const [PG, VS] = await Promise.all([import("./pages.js"), import("./viewsafe.js")]);
   const v = await st.myViewings(ctx.S.user);
   // Fill in who the agent is for viewings booked before the safety system existed.
   v.forEach((x) => { if (!x.agentName) x.agentName = "Faxton agent"; if (!x.trusted) x.trusted = VS.getTrusted(ctx.S.user.uid); });
@@ -146,6 +141,7 @@ const cacheThread = (cid, list) => { MSG_CACHE.delete(cid); MSG_CACHE.set(cid, l
 const EMOJI = ["😀", "😊", "😍", "👍", "🙏", "🎉", "🏠", "🔑", "📅", "📍", "💬", "✅", "❤️", "😅", "🤝", "👋"];
 async function messages(ctx, cid) {
   const me = ctx.S.user.uid, staff = !!(ctx.S.isAdmin || ctx.S.isOwner || ctx.S.role === "support");
+  const [SAFE, RC] = await Promise.all([import("./safety.js"), import("./receipts.js")]);
   const getMode = () => { try { return staff && sessionStorage.getItem("msgMode") === "faxton" ? "faxton" : "personal"; } catch { return "personal"; } };
   const html = `<div class="mx-shell ${cid ? "has-chat" : ""}"><aside class="mx-side" id="mxSide"></aside><section class="mx-chat" id="chat"></section></div>`;
   return { title: "Messages", bare: true, bleed: true, html,
@@ -550,8 +546,9 @@ const sw = (g, k, on, label) => `<button type="button" class="switch ${on ? "on"
 const swRow = (g, k, ic, t, d, on) => `<div class="rf-sw"><span class="rf-sw-ic">${icon(ic, 20, 1.7)}</span><div><b>${t}</b><p>${d}</p></div>${sw(g, k, on, t)}</div>`;
 const themeCards = (pref) => `<div class="rf-theme" role="radiogroup" aria-label="Theme">${[["light", "sun", "Light"], ["dark", "moon", "Dark"], ["system", "monitor", "Match my device"]].map(([k, i, l]) => `<button type="button" class="${pref === k ? "on" : ""}" role="radio" aria-checked="${pref === k}" data-theme-pref="${k}"><span class="rf-theme-prev ${k}"><i></i><i></i><i></i></span>${icon(i, 20, 1.6)}<b>${l}</b><em class="rf-rd"></em></button>`).join("")}</div>`;
 
-function settings(ctx, section) {
+async function settings(ctx, section) {
   const u = ctx.S.user, p = ctx.S.profile || {}, role = ctx.S.isOwner ? "owner" : ctx.S.role;
+  const MYDATA = section === "account" ? await import("./mydata.js") : null;
   if (!SET_TITLE[section]) section = "profile";
   const notify = { messages: true, viewings: true, applications: true, payments: true, offers: true, ...(p.notify || {}) }, privacy = { sharePhone: false, sharePrefs: true, showOnline: true, ...(p.privacy || {}) };
   const pr = p.prefs || {}, name = u.displayName || p.name || "", pwd = u.providerData.some((x) => x.providerId === "password"), google = u.providerData.some((x) => x.providerId === "google.com");
