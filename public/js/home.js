@@ -67,17 +67,46 @@ export function discover(ctx) {
     const c1 = mountCombo(root, "hxLoc", { free: true, options: locOptions, browse: locBrowse, onPick: (o) => (o1 = o) }), c2 = mountCombo(root, "hxLocM", { free: true, options: locOptions, browse: locBrowse, onPick: (o) => (o2 = o) });
     $("#sb", root).onsubmit = (e) => { e.preventDefault(); c1.commit(); const p = new URLSearchParams(); new FormData(e.target).forEach((v, k) => v && v !== "0" && k !== "area" && p.set(k, v)); Object.entries(placeParams(c1.get(), o1)).forEach(([k, v]) => p.set(k, v)); go(p); };
     $("#sbm", root).onsubmit = (e) => { e.preventDefault(); c2.commit(); const p = new URLSearchParams(); Object.entries(placeParams(c2.get(), o2)).forEach(([k, v]) => p.set(k, v)); go(p); };
-    // Load secondary homepage features after the main search and navigation are interactive.
-    void import("./match.js").then((m) => { if (root.isConnected) { const slot = $("#hxMatchWide", root); if (slot) slot.innerHTML = m.matchBanner("wide"); } }).catch((e) => console.warn("[Faxton] Smart Match banner unavailable", e));
-    void import("./services.js").then((m) => { if (root.isConnected) { const slot = $("#hxServicesSlot", root); if (slot) { slot.innerHTML = m.homeServices() + m.ownerBanner(); m.bindOwnerBanner(root, ctx); } } }).catch((e) => console.warn("[Faxton] Home services unavailable", e));
-    void import("./apps.js").then((m) => {
-      if (!root.isConnected || m.shellInfo()) return;
-      const slot = $("#hxAppSlot", root); if (!slot) return;
-      slot.innerHTML = `<section class="hx-app hx-app-compact" id="hxApp" aria-labelledby="hxAppH"><div class="hx-app-compact-copy"><p class="hx-eyebrow light">Faxton Rentals on every device</p><h2 id="hxAppH">Your next home search goes with you.</h2><p class="hx-app-p">Browse on the web or get the app for your device. Your conversations and property search stay together.</p></div><button type="button" class="hx-dl" data-dlnow>${icon("download", 18)} Download now</button></section>`;
-      $('[data-dlnow]', slot).forEach((b) => (b.onclick = () => m.openDownloadModal(ctx)));
-      if (ctx.q.to === "app") $("#hxApp", slot)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }).catch((e) => console.warn("[Faxton] App download section unavailable", e));
-    if (S.tenant) void import("./myhome.js").then((m) => { if (root.isConnected && S.tenant) { const slot = $("#hxMyHomeSlot", root); if (slot) slot.innerHTML = m.homeCard(S); } }).catch((e) => console.warn("[Faxton] My Home banner unavailable", e));
+    // Secondary homepage sections load only as they approach the viewport.
+    const loadNearViewport = (selector, load) => {
+      const slot = $(selector, root); if (!slot) return;
+      let started = false;
+      const start = () => {
+        if (started) return;
+        started = true;
+        observer?.disconnect();
+        if (root.isConnected) load(slot);
+      };
+      let observer = null;
+      if ("IntersectionObserver" in window) {
+        observer = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) start();
+        }, { rootMargin: "480px 0px" });
+        observer.observe(slot);
+      } else start();
+    };
+    loadNearViewport("#hxMatchWide", (slot) => {
+      void import("./match.js").then((m) => { if (root.isConnected && slot.isConnected) slot.innerHTML = m.matchBanner("wide"); })
+        .catch((e) => console.warn("[Faxton] Smart Match banner unavailable", e));
+    });
+    loadNearViewport("#hxServicesSlot", (slot) => {
+      void import("./services.js").then((m) => {
+        if (root.isConnected && slot.isConnected) { slot.innerHTML = m.homeServices() + m.ownerBanner(); m.bindOwnerBanner(root, ctx); }
+      }).catch((e) => console.warn("[Faxton] Home services unavailable", e));
+    });
+    loadNearViewport("#hxAppSlot", (slot) => {
+      void import("./apps.js").then((m) => {
+        if (!root.isConnected || !slot.isConnected || m.shellInfo()) return;
+        slot.innerHTML = `<section class="hx-app hx-app-compact" id="hxApp" aria-labelledby="hxAppH"><div class="hx-app-compact-copy"><p class="hx-eyebrow light">Faxton Rentals on every device</p><h2 id="hxAppH">Your next home search goes with you.</h2><p class="hx-app-p">Browse on the web or get the app for your device. Your conversations and property search stay together.</p></div><button type="button" class="hx-dl" data-dlnow>${icon("download", 18)} Download now</button></section>`;
+        $('[data-dlnow]', slot).forEach((b) => (b.onclick = () => m.openDownloadModal(ctx)));
+        if (ctx.q.to === "app") $("#hxApp", slot)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }).catch((e) => console.warn("[Faxton] App download section unavailable", e));
+    });
+    if (S.tenant) loadNearViewport("#hxMyHomeSlot", (slot) => {
+      void import("./myhome.js").then((m) => {
+        if (root.isConnected && slot.isConnected && S.tenant) slot.innerHTML = m.homeCard(S);
+      }).catch((e) => console.warn("[Faxton] My Home banner unavailable", e));
+    });
     // "Get the app" links land on the app section
     paintHome(ctx, root, pr);
   } };
