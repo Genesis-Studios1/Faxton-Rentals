@@ -3,7 +3,7 @@ import { updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { $, $$, esc, naira, short, icon, logo, logoMark, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
 import * as PG from "./pages.js";
-import * as LEGAL from "./legal.js";
+
 import * as CALLS2 from "./calls.js";
 import { loadLeaflet, ctrlZoom, tiles } from "./maps.js";
 import * as CALLS from "./calls.js";
@@ -14,12 +14,12 @@ import * as SAFE from "./safety.js";
 import { openProfile } from "./profile.js";
 import * as AREA from "./area.js";
 import * as OFFERS from "./offers.js";
-import * as MATCH from "./match.js";
-import * as SVC from "./services.js";
+
+
 import * as MYHOME from "./myhome.js";
 import * as LOCK from "./applock.js";
 import * as MYDATA from "./mydata.js";
-import * as TENANTS from "./tenants.js";
+
 import * as TENANCY from "./tenancy.js";
 import * as PHASE6 from "./phase6.js";
 import * as VS from "./viewsafe.js";
@@ -59,7 +59,7 @@ export async function route(ctx) {
   if (path === "/login") return AV.authPage(ctx, "login");
   if (path === "/signup") return AV.authPage(ctx, "signup");
   if (path === "/forgot") return AV.forgotPage(ctx);
-  if (path === "/terms" || path === "/privacy" || path === "/license") return LEGAL.legalPage(ctx, path.slice(1));
+  if (path === "/terms" || path === "/privacy" || path === "/license") return (await import("./legal.js")).legalPage(ctx, path.slice(1));
   if (path === "/download") return APPS.downloadPage(ctx);
   if (path === "/") return HOME.discover(ctx);
   if (path === "/renter-dashboard") return (await import("./renter-dashboard.js")).renterDashboard(ctx);
@@ -70,13 +70,13 @@ export async function route(ctx) {
   if (path === "/messages" || path.startsWith("/messages/")) return messages(ctx, decodeURIComponent(path.split("/")[2] || ""));
   if (path === "/bookings") return bookings(ctx);
   if (path === "/myhome" || path.startsWith("/myhome/")) return MYHOME.myHomePage(ctx, path.split("/")[2] || "");
-  if (path === "/tenants" || path.startsWith("/tenants/")) return TENANTS.tenantsPage(ctx, path.split("/")[2] || "maintenance");
+  if (path === "/tenants" || path.startsWith("/tenants/")) return (await import("./tenants.js")).tenantsPage(ctx, path.split("/")[2] || "maintenance");
   if (path === "/agreements") return TENANCY.tenancyPage(ctx);
   if (path === "/agent-access") return (await import("./phase8-agent-access.js")).agentAccessPage(ctx);
   if (path === "/verification") return PHASE6.verificationPage(ctx);
   if (path === "/support-cases") return PHASE6.supportCasesPage(ctx);
-  if (path === "/match") return MATCH.matchPage(ctx);
-  if (path === "/services") return SVC.servicesPage(ctx);
+  if (path === "/match") return (await import("./match.js")).matchPage(ctx);
+  if (path === "/services") return (await import("./services.js")).servicesPage(ctx);
   if (path === "/offers") return OFFERS.offersPage(ctx, PG.rentalsNav);
   if (path === "/payments") return PG.paymentsPage(ctx);
   if (path === "/applications") return PG.applicationsPage(ctx);
