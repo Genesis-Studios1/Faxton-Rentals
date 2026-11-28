@@ -1,13 +1,10 @@
 // Renter pages: agent profile, book a viewing, apply to rent, My rentals (overview, applications, documents), payments, help.
 // Styling lives in css/flow.css (rf- classes). Bank-transfer payments are in paymentspage.js and paymentinfo.js.
-import { db } from "./firebase.js";
-import { doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { $, $$, esc, naira, icon, toast, modal, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
 import { apiConfigured } from "./api-client.js";
 import { loadApplicationDocuments, loadApplicationHistory } from "./application-tools.js";
 import * as AREA from "./area.js";
-import * as OFFERS from "./offers.js";
 import * as VS from "./viewsafe.js";
 import { listingCard, bindCards } from "./cards.js";
 import { fxErr, xicon, statusPill, empty, ask, fmtDay, tsMs, longDay, shrinkImage, openStored, supportLine } from "./fx.js";
