@@ -68,7 +68,7 @@ export function discover(ctx) {
     $("#sb", root).onsubmit = (e) => { e.preventDefault(); c1.commit(); const p = new URLSearchParams(); new FormData(e.target).forEach((v, k) => v && v !== "0" && k !== "area" && p.set(k, v)); Object.entries(placeParams(c1.get(), o1)).forEach(([k, v]) => p.set(k, v)); go(p); };
     $("#sbm", root).onsubmit = (e) => { e.preventDefault(); c2.commit(); const p = new URLSearchParams(); Object.entries(placeParams(c2.get(), o2)).forEach(([k, v]) => p.set(k, v)); go(p); };
     // Secondary homepage sections load only as they approach the viewport.
-    const loadNearViewport = (selector, load) => {
+    const loadNearViewport = (selector, load, eager = false) => {
       const slot = $(selector, root); if (!slot) return;
       let started = false;
       const start = () => {
@@ -78,7 +78,8 @@ export function discover(ctx) {
         if (root.isConnected) load(slot);
       };
       let observer = null;
-      if ("IntersectionObserver" in window) {
+      if (eager) start();
+      else if ("IntersectionObserver" in window) {
         observer = new IntersectionObserver((entries) => {
           if (entries.some((entry) => entry.isIntersecting)) start();
         }, { rootMargin: "480px 0px" });
@@ -101,7 +102,7 @@ export function discover(ctx) {
         $('[data-dlnow]', slot).forEach((b) => (b.onclick = () => m.openDownloadModal(ctx)));
         if (ctx.q.to === "app") $("#hxApp", slot)?.scrollIntoView({ behavior: "smooth", block: "center" });
       }).catch((e) => console.warn("[Faxton] App download section unavailable", e));
-    });
+    }, ctx.q.to === "app");
     if (S.tenant) loadNearViewport("#hxMyHomeSlot", (slot) => {
       void import("./myhome.js").then((m) => {
         if (root.isConnected && slot.isConnected && S.tenant) slot.innerHTML = m.homeCard(S);
