@@ -474,6 +474,7 @@ export function addProperty(ctx, done) {
     try {
       const { apiConfigured } = await import("./api-client.js");
       if (apiConfigured()) {
+        if (!photoFiles.length) throw new Error("Upload at least one property photo before submitting your listing.");
         if (f.streetAddress.trim().length < 3) throw new Error("Enter the full private street address, including the house number and street name.");
         if (photoLinks.length || videoLinks.length) throw new Error("For backend listings, use the direct photo and video upload fields.");
         if (videoFiles.some((file) => !["video/mp4", "video/webm"].includes(file.type))) throw new Error("Backend video uploads currently support MP4 and WebM files only.");
