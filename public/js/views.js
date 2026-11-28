@@ -1,18 +1,14 @@
 import { auth } from "./firebase.js";
 import { updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { $, $$, esc, naira, short, icon, logo, logoMark, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
+import { $, $, esc, naira, short, icon, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
-import * as PG from "./pages.js";
 
-import * as CALLS2 from "./calls.js";
-import { loadLeaflet, ctrlZoom, tiles } from "./maps.js";
 import * as CALLS from "./calls.js";
 import * as AV from "./authviews.js";
 import { locFields, mountLoc, legacyLoc, resFields } from "./loc.js";
 import * as APPS from "./apps.js";
 import * as SAFE from "./safety.js";
 import { openProfile } from "./profile.js";
-import * as AREA from "./area.js";
 
 
 
@@ -66,7 +62,7 @@ export async function route(ctx) {
   if (path === "/search") return HOME.search(ctx);
   if ((m = path.match(/^\/home\/([^/]+)$/))) return detail(ctx, decodeURIComponent(m[1]));
   if (path === "/saved") return HOME.savedPage(ctx);
-  if (path === "/help") return PG.helpPage(ctx);
+  if (path === "/help") return (await import("./pages.js")).helpPage(ctx);
   if (path === "/messages" || path.startsWith("/messages/")) return messages(ctx, decodeURIComponent(path.split("/")[2] || ""));
   if (path === "/bookings") return bookings(ctx);
   if (path === "/myhome" || path.startsWith("/myhome/")) return MYHOME.myHomePage(ctx, path.split("/")[2] || "");
@@ -77,11 +73,11 @@ export async function route(ctx) {
   if (path === "/support-cases") return (await import("./phase6.js")).supportCasesPage(ctx);
   if (path === "/match") return (await import("./match.js")).matchPage(ctx);
   if (path === "/services") return (await import("./services.js")).servicesPage(ctx);
-  if (path === "/offers") return (await import("./offers.js")).offersPage(ctx, PG.rentalsNav);
-  if (path === "/payments") return PG.paymentsPage(ctx);
-  if (path === "/applications") return PG.applicationsPage(ctx);
-  if (path === "/rentals") return PG.rentalPage(ctx);
-  if (path === "/documents") return PG.documentsPage(ctx);
+  if (path === "/offers") { const [offers, PG] = await Promise.all([import("./offers.js"), import("./pages.js")]); return offers.offersPage(ctx, PG.rentalsNav); }
+  if (path === "/payments") return (await import("./pages.js")).paymentsPage(ctx);
+  if (path === "/applications") return (await import("./pages.js")).applicationsPage(ctx);
+  if (path === "/rentals") return (await import("./pages.js")).rentalPage(ctx);
+  if (path === "/documents") return (await import("./pages.js")).documentsPage(ctx);
   if ((m = path.match(/^\/agent\/([^/]+)$/))) return PG.agentPage(ctx, decodeURIComponent(m[1]));
   if ((m = path.match(/^\/book\/([^/]+)$/))) return PG.bookPage(ctx, decodeURIComponent(m[1]));
   if ((m = path.match(/^\/apply\/([^/]+)$/))) return PG.applyPage(ctx, decodeURIComponent(m[1]));
@@ -102,6 +98,7 @@ export async function route(ctx) {
 
 // ---------- bookings / payments ----------
 async function bookings(ctx) {
+  const PG = await import("./pages.js");
   const v = await st.myViewings(ctx.S.user);
   // Fill in who the agent is for viewings booked before the safety system existed.
   v.forEach((x) => { if (!x.agentName) x.agentName = "Faxton agent"; if (!x.trusted) x.trusted = VS.getTrusted(ctx.S.user.uid); });
