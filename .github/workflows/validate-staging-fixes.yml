@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [phase9-frontend-staging]
   push:
-    branches: [fix/staging-firebase-auth-csp]
+    branches: [fix/staging-firebase-auth-csp, ui/polished-listing-form-icons]
 
 permissions:
   contents: read
