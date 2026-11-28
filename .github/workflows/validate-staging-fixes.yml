@@ -2,9 +2,9 @@ name: Validate staging frontend fixes
 
 on:
   pull_request:
-    branches: [phase9-frontend-staging, fix/staging-profile-photo-persistence, feature/application-property-snapshot-ui-phase10]
+    branches: [phase9-frontend-staging, fix/staging-role-onboarding-splash]
   push:
-    branches: [fix/staging-firebase-auth-csp, fix/staging-profile-photo-persistence, fix/staging-faster-first-load-admin-parity, fix/staging-listing-admin-parity-rebased]
+    branches: [fix/staging-firebase-auth-csp, fix/staging-role-onboarding-splash]
 
 permissions:
   contents: read
