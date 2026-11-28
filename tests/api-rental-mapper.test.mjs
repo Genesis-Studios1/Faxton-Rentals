@@ -79,3 +79,23 @@ test("accepted backend offer is terminal and keeps its agreed amount", () => {
   assert.equal(thread.turn, "");
   assert.equal(thread.history.at(-1).type, "accept");
 });
+
+
+test("application history uses its property snapshot when the live listing is unavailable", () => {
+  const row = {
+    id: applicationId, propertyId, applicantUserId: applicantId, status: "under_review",
+    applicantPhone: "+234 803 000 0000", currentAddress: "12 Broad Street, Lagos",
+    occupantsCount: 2, employmentStatus: "employed", currency: "NGN",
+    submittedAt: "2026-11-27T10:00:00.000Z",
+    propertySnapshot: {
+      title: "Palm Court Apartments", city: "Ikeja", state: "Lagos",
+      priceAmount: 2400000, currency: "NGN", pricePeriod: "yearly",
+      bedrooms: 2, bathrooms: 2
+    }
+  };
+  const app = toBackendApplicationViewModel(row, {}, { name: "Applicant A" }, 0);
+  assert.equal(app.title, "Palm Court Apartments");
+  assert.equal(app.area, "Ikeja, Lagos");
+  assert.equal(app.rent, 2400000);
+  assert.equal(app.propertySnapshot.pricePeriod, "yearly");
+});
