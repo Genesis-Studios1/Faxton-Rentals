@@ -635,7 +635,7 @@ function settings(ctx, section) {
           const ph = $("#ph").value.trim(); if (ph && !/^[+\d][\d\s-]{6,}$/.test(ph)) return (err.textContent = "That phone number doesn’t look right. Use digits, like 0803 000 0000.");
           const btn = pf.querySelector("button[type=submit]"); btn.disabled = true;
           try { await updateProfile(auth.currentUser, { displayName: nm }); const L = loc.commit(), country = L.country, city = L.lga.trim() || L.city, about = ($("#ab")?.value || "").trim();
-            await save({ name: nm, phone: ph, ...resFields({ country, state: L.state, lga: L.lga, city }), prefs: { ...(ctx.S.profile?.prefs || {}), area: $("#pl").value, type: $("#pt").value, budget: $("#pb").value } }, "Profile saved.");
+            await save({ name: nm, phone: ph, bio: about, ...resFields({ country, state: L.state, lga: L.lga, city }), prefs: { ...(ctx.S.profile?.prefs || {}), area: $("#pl").value, type: $("#pt").value, budget: $("#pb").value } }, "Profile saved.");
             st.syncPublic(ctx.S.user.uid, { name: nm, about, city, country, ...(ctx.S.profile?.photo ? { photo: ctx.S.profile.photo } : {}) }); ctx.render(); } catch {} finally { btn.disabled = false; }
         };
         const pick = () => $("#photo").click(); $("#photoBtn").onclick = pick; $("#photoBtn2").onclick = pick;
