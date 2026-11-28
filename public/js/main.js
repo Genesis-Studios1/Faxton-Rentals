@@ -8,7 +8,8 @@ import { patch as patchDoc } from "./store.js";
 import { $, $$, esc, icon, logo, initials, toast, friendlyErr, modal } from "./ui.js";
 import { getProfile, getSaved, toggleSaved, getOwnerUid, claimOwnership, watchConversations, watchStaffConversations, watchProfile, watchNotifications, watchAllNotifications, markNotificationRead, markAllNotificationsRead, watchPendingVerifications, deleteProfile, saveProfile, logStaffEvent, watchStaffEvents } from "./store.js";
 import * as V from "./views.js";
-import { startTour, tourSeen, resetTour } from "./tour.js";
+let tourModulePromise;
+const loadTour = () => tourModulePromise ||= import("./tour.js");
 import { playSound, setSounds } from "./sound.js";
 import { verifiedPopup, askResidence } from "./onboard.js";
 import { resFields } from "./loc.js";
@@ -271,7 +272,11 @@ export async function render() {
     try { const GP = await import("./gphoto.js"); if (S.askingPhoto || !S.user || G.needsVerify(S.user) || !(parse().path === "/" || parse().path === roleHome()) || document.querySelector("dialog[open]") || !GP.shouldOffer(S.user, S.profile)) return setTimeout(askNotifications, 600); S.askingPhoto = true; GP.askGooglePhoto(S, () => { S.askingPhoto = false; render(); setTimeout(askNotifications, 800); }); } catch { askNotifications(); }
   });
   else if (S.user && homeish) whenReady(() => setTimeout(askNotifications, 600));
-  if (tk && !tourSeen(S.user, tk)) whenReady(() => { if (parse().path === path && S.user && !G.needsVerify(S.user)) startTour(S.user, (S.user.displayName || "").split(" ")[0], tk); });
+  if (tk) loadTour().then(({ tourSeen, startTour }) => {
+    if (!tourSeen(S.user, tk)) whenReady(() => {
+      if (parse().path === path && S.user && !G.needsVerify(S.user)) startTour(S.user, (S.user.displayName || "").split(" ")[0], tk);
+    });
+  }).catch((error) => console.warn("Dashboard tour could not be loaded.", error?.message || ""));
 }
 const LEGAL_PATHS = ["/terms", "/privacy", "/license"];
 // Prompts and tours wait for the splash, and for the app lock to be opened (a dialog under the lock screen would block it).
