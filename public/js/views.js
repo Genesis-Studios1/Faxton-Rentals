@@ -15,7 +15,6 @@ import * as HOME from "./home.js";
 import * as PRES from "./presence.js";
 import { fxErr, shrinkImage, ask } from "./fx.js";
 import { playSound, soundsOn, setSounds } from "./sound.js";
-import { openViewer, detail } from "./pdp.js";
 // A damaged address (for example #/home/%E0%A4) is treated as a normal unknown page instead of throwing.
 const decodeURIComponent = (s) => { try { return globalThis.decodeURIComponent(s); } catch { return s; } };
 
@@ -51,7 +50,7 @@ export async function route(ctx) {
   if (path === "/") return HOME.discover(ctx);
   if (path === "/renter-dashboard") return (await import("./renter-dashboard.js")).renterDashboard(ctx);
   if (path === "/search") return HOME.search(ctx);
-  if ((m = path.match(/^\/home\/([^/]+)$/))) return detail(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/home\/([^/]+)$/))) return (await import("./pdp.js")).detail(ctx, decodeURIComponent(m[1]));
   if (path === "/saved") return HOME.savedPage(ctx);
   if (path === "/help") return (await import("./pages.js")).helpPage(ctx);
   if (path === "/messages" || path.startsWith("/messages/")) return messages(ctx, decodeURIComponent(path.split("/")[2] || ""));
@@ -401,7 +400,7 @@ async function messages(ctx, cid) {
           const imgs = ms.filter((m) => m.image).map((m) => ({ type: "image", src: m.image }));
           openProfile(ctx, { uid, name: o.name, avatar: o.avatar && !o.avatar.startsWith("data:") ? o.avatar : "", role, area: agentView ? c.area : "", media: ms.filter((m) => m.image || m.file), links: [...new Set(ms.flatMap((m) => (String(m.text || "").match(/https?:\/\/[^\s<>"']+/g) || [])))], onImage: (i) => openViewer(imgs, i),
             pinned: convs().find((z) => z.id === cid)?.pinned, onMessage: () => $("#ci")?.focus(), onCall: (k) => beginCall(c, k), onSearch: () => { const bar = $("#mxFindBar"); bar.hidden = false; $("#mxFindIn").focus(); },
-            onMedia: () => (imgs.length ? openViewer(imgs, 0) : toast("Documents are saved with their messages. Use the download button on each one.")), onPinned: () => jump(convs().find((z) => z.id === cid)?.pinned?.id),
+            onMedia: async () => (imgs.length ? (await import("./pdp.js")).openViewer(imgs, 0) : toast("Documents are saved with their messages. Use the download button on each one.")), onPinned: () => jump(convs().find((z) => z.id === cid)?.pinned?.id),
             ...(safety && safety.uid() ? { onBlock: () => safety.block(), blocked: safety.blocked() } : {}), ...(safety ? { onReport: () => safety.report() } : {}) });
         };
         const hav = $(".mx-hav"); if (hav) hav.onclick = showProfile;
