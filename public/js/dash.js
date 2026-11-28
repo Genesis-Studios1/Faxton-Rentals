@@ -268,7 +268,7 @@ export async function mountRelayCard(host, ctx) {
 export function addProperty(ctx, done) {
   let where = null;
   const amenities = ["Water supply", "Security", "Generator", "Solar / inverter", "Balcony", "Gym", "Wi-Fi"];
-  const d = dialog({ title: "Add a property", size: "lg", icon: "home", body: `<p class="ax-p ax-muted">New listings are reviewed by the Faxton team before they go live.</p><form id="np" class="ax-form" novalidate>
+  const d = dialog({ title: "Add a property", size: "lg", icon: "home", body: `<form id="np" class="ax-form np-form" novalidate><div class="np-intro full"><span class="nl-intro-icon">${I("home", 20)}</span><div><strong>Bring your property to Faxton</strong><p>Complete the details below. Your listing will be reviewed before it goes live.</p></div></div>
     <label class="ax-field full"><span>Title</span><input class="ax-input" name="title" required maxlength="80" placeholder="3 Bedroom Apartment"></label>
     ${locFields({ style: "ax", flow: true, ids: { country: "npCountry", state: "npState", lga: "npLga" }, area: { id: "npArea", name: "area", label: "Area / neighbourhood", ph: "e.g. Lekki Phase 1" }, cityId: "npCity" })}
     <label class="ax-field full"><span>Full street address <small>Private — required for backend listings, never shown publicly</small></span><input class="ax-input" name="streetAddress" maxlength="240" autocomplete="street-address" placeholder="House number, street name and estate"></label>
@@ -291,8 +291,8 @@ export function addProperty(ctx, done) {
     <label class="ax-field"><span>Parking spaces</span><input class="ax-input" name="parking" type="number" min="0" max="50" placeholder="0"></label>
     <label class="ax-field"><span>Size (m²)</span><input class="ax-input" name="sqm" type="number" min="0" placeholder="120"></label>
     <label class="ax-field"><span>Furnishing</span><select class="ax-input" name="furnished"><option value="">Not stated</option><option>Furnished</option><option>Semi-furnished</option><option>Unfurnished</option></select></label>
-    <div class="ax-field full">
-      <span>Room and facility counts</span>
+    <div class="ax-field full nl-section">
+      <strong class="nl-section-title">${I("checkc", 17)}<span>Room and facility counts</span></strong>
       <p class="ax-muted np-help">Enter how many of each feature the property has. Leave a field at zero or blank if it does not apply.</p>
       <div class="np-count-grid">
         <label><span>Kitchens</span><input class="ax-input" name="kitchens" type="number" min="0" max="99" value="1"></label>
@@ -301,13 +301,13 @@ export function addProperty(ctx, done) {
         <label><span>Gardens</span><input class="ax-input" name="gardens" type="number" min="0" max="99" value="0"></label>
       </div>
     </div>
-    <div class="ax-field full">
-      <span>Additional features with quantities</span>
+    <div class="ax-field full nl-section">
+      <strong class="nl-section-title">${I("plus", 17)}<span>Additional features with quantities</span></strong>
       <p class="ax-muted np-help">Add any other feature and set its number, such as balconies, storage rooms or study rooms.</p>
       <div id="npCustomFeatures" class="np-custom-features"></div>
       ${btn("Add a feature", { size: "sm", ic: "plus", attrs: "id=npAddFeature" })}
     </div>
-    <div class="ax-field full"><span>Other amenities</span><div class="ax-am">${amenities.map((a) => `<label><input type="checkbox" name="am" value="${esc(a)}"> ${esc(a)}</label>`).join("")}</div></div>
+    <div class="ax-field full nl-section"><strong class="nl-section-title">${I("tiles", 17)}<span>Other amenities</span></strong><div class="ax-am">${amenities.map((a) => `<label><input type="checkbox" name="am" value="${esc(a)}"> ${esc(a)}</label>`).join("")}</div></div>
     <label class="ax-field"><span>Service charge (₦ / year)</span><input class="ax-input" name="service" type="number" min="0" placeholder="350000"></label>
     <label class="ax-field"><span>Caution deposit (₦, refundable)</span><input class="ax-input" name="deposit" type="number" min="0" placeholder="200000"></label>
     <label class="ax-field"><span>Agency fee (₦, blank is 10%)</span><input class="ax-input" name="agencyFee" type="number" min="0" placeholder="Leave blank for 10%"></label>
@@ -315,13 +315,13 @@ export function addProperty(ctx, done) {
     <label class="ax-field full"><span>Floor plan link <small>Optional</small></span><input class="ax-input" name="floorPlan" type="url" placeholder="https://…"></label>
     <label class="ax-field full"><span>Description</span><textarea class="ax-input" name="desc" rows="3" maxlength="800"></textarea></label>
     <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px">${btn("Set location on map", { size: "sm", ic: "pin", attrs: "id=npLoc" })}<span class="ax-muted" id="npLocT">Not set yet</span></div></div>
-    <div class="ax-field full np-media-field">
-      <span>Property photos</span>
+    <div class="ax-field full np-media-field nl-section nl-media-section">
+      <strong class="nl-section-title">${I("img", 17)}<span>Property photos</span></strong>
       <p class="ax-muted np-help">Upload JPG, PNG or WebP files directly. Up to 30 photos, 10 MB each. Files are stored securely in Cloudflare R2.</p>
       <input class="ax-input np-file-input" id="npPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple>
     </div>
-    <div class="ax-field full np-media-field">
-      <span>Property videos</span>
+    <div class="ax-field full np-media-field nl-section nl-media-section">
+      <strong class="nl-section-title">${I("video", 17)}<span>Property videos</span></strong>
       <p class="ax-muted np-help">Upload one MP4 or WebM video (up to 250 MB). It must be longer than 1 minute 30 seconds.</p>
       <input class="ax-input np-file-input" id="npVideoFiles" type="file" accept="video/mp4,video/webm">
     </div>
