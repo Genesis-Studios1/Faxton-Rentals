@@ -347,6 +347,13 @@ export async function seedListings() {
 }
 
 // Documents (listings, viewings, applications) that belong to a landlord or agency account.
+// Owner/agent/agency dashboard data uses the authenticated backend when it is configured.
+export async function myManagedListings(uid) {
+  if (apiConfigured()) return attachBackendMedia(await listMyBackendProperties());
+  const snap = await getDocs(query(collection(db, "listings"), where("ownerUid", "==", uid)));
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+}
+
 export async function ownedDocs(col, uid) {
   if (col === "listings" && apiConfigured()) {
     try { return await attachBackendMedia(await listMyBackendProperties()); } catch { return []; }
