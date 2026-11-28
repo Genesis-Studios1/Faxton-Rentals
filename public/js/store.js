@@ -2,7 +2,7 @@
 import { db } from "./firebase.js";
 import { moveIn as costOf } from "./area.js";
 import { apiConfigured } from "./api-client.js";
-import { getBackendProfile, updateBackendProfile, updateBackendSettings } from "./api-profile.js";
+import { getBackendProfile, updateBackendProfile, updateBackendSettings, setBackendAvatar } from "./api-profile.js";
 import { listBackendSavedProperties, saveBackendProperty, removeBackendSavedProperty } from "./api-saved-properties.js";
 import { createBackendViewing, listBackendViewings, listBackendOwnerViewings, listBackendViewingReschedules, respondBackendViewingReschedule, confirmBackendViewing, declineBackendViewing, cancelBackendViewing } from "./api-viewings.js";
 import { localDateTime, toBackendTourType, toViewingViewModel, toLocalViewingTime } from "./api-viewings-mapper.js";
@@ -105,7 +105,7 @@ export async function getProfile(uid) {
 export async function saveProfile(uid, data) {
   if (apiConfigured()) {
     const legacyProfile = {};
-    for (const key of ["country", "state", "city", "lga", "location", "role", "onboarding", "agency", "agentInfo", "homeownerInfo", "tenantInfo", "referralSource", "referralOther"]) {
+    for (const key of ["country", "state", "city", "lga", "location", "role", "onboarding", "agency", "agentInfo", "homeownerInfo", "tenantInfo", "referralSource", "referralOther", "prefs", "notify", "privacy"]) {
       if (data?.[key] !== undefined) legacyProfile[key] = data[key];
     }
 
@@ -126,6 +126,10 @@ export async function saveProfile(uid, data) {
       }
       // Firestore still powers legacy admin/public-card reads; keep only a small compressed mirror there.
       legacyProfile.photo = data.photo;
+    } else if (data?.photo === "") {
+      // The backend accepts a null upload reference to remove the current R2 avatar.
+      avatarProfile = await setBackendAvatar(null);
+      legacyProfile.photo = "";
     } else if (data?.photo !== undefined) {
       // A remote URL is not accepted as a substitute for the R2 upload workflow.
       throw new TypeError("Choose the profile photo from your device and try again.");
