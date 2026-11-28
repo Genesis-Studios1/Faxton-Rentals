@@ -1,6 +1,6 @@
 import { auth } from "./firebase.js";
 import { updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { $, $, esc, naira, short, icon, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
+import { $, $$, esc, naira, short, icon, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
 
 import * as AV from "./authviews.js";
