@@ -69,7 +69,12 @@ export async function apiRequest(path, options = {}) {
     // A cached Firebase ID token can expire between app startup and a later listing/media action.
     // Refresh once on 401, then let the backend's response surface normally if it still rejects the token.
     if (authenticatedUser && response.status === 401 && !forceRefresh) {
-      requestHeaders.set("Authorization", `Bearer ${await authenticatedUser.getIdToken(true)}`);
+      let refreshedToken;
+      try { refreshedToken = await authenticatedUser.getIdToken(true); }
+      catch {
+        throw new ApiError("Your session could not be refreshed. Please sign in again.", { status: 401, code: "TOKEN_UNAVAILABLE" });
+      }
+      requestHeaders.set("Authorization", `Bearer ${refreshedToken}`);
       response = await send();
     }
   } catch (error) {
