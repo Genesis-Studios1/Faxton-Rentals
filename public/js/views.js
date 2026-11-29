@@ -1,34 +1,20 @@
 import { auth } from "./firebase.js";
 import { updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { $, $$, esc, naira, short, icon, logo, logoMark, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
+import { $, $$, esc, naira, short, icon, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
-import * as PG from "./pages.js";
-import * as LEGAL from "./legal.js";
-import * as CALLS2 from "./calls.js";
-import { loadLeaflet, ctrlZoom, tiles } from "./maps.js";
-import * as CALLS from "./calls.js";
+
 import * as AV from "./authviews.js";
 import { locFields, mountLoc, legacyLoc, resFields } from "./loc.js";
-import * as APPS from "./apps.js";
-import * as SAFE from "./safety.js";
-import { openProfile } from "./profile.js";
-import * as AREA from "./area.js";
-import * as OFFERS from "./offers.js";
-import * as MATCH from "./match.js";
-import * as SVC from "./services.js";
-import * as MYHOME from "./myhome.js";
-import * as LOCK from "./applock.js";
-import * as MYDATA from "./mydata.js";
-import * as TENANTS from "./tenants.js";
-import * as TENANCY from "./tenancy.js";
-import * as PHASE6 from "./phase6.js";
-import * as VS from "./viewsafe.js";
+
+
+
+
+
+
 import * as HOME from "./home.js";
-import * as RC from "./receipts.js";
 import * as PRES from "./presence.js";
 import { fxErr, shrinkImage, ask } from "./fx.js";
 import { playSound, soundsOn, setSounds } from "./sound.js";
-import { openViewer, detail } from "./pdp.js";
 // A damaged address (for example #/home/%E0%A4) is treated as a normal unknown page instead of throwing.
 const decodeURIComponent = (s) => { try { return globalThis.decodeURIComponent(s); } catch { return s; } };
 
@@ -59,32 +45,33 @@ export async function route(ctx) {
   if (path === "/login") return AV.authPage(ctx, "login");
   if (path === "/signup") return AV.authPage(ctx, "signup");
   if (path === "/forgot") return AV.forgotPage(ctx);
-  if (path === "/terms" || path === "/privacy" || path === "/license") return LEGAL.legalPage(ctx, path.slice(1));
-  if (path === "/download") return APPS.downloadPage(ctx);
+  if (path === "/terms" || path === "/privacy" || path === "/license") return (await import("./legal.js")).legalPage(ctx, path.slice(1));
+  if (path === "/download") return (await import("./apps.js")).downloadPage(ctx);
   if (path === "/") return HOME.discover(ctx);
+  if (path === "/renter-dashboard") return (await import("./renter-dashboard.js")).renterDashboard(ctx);
   if (path === "/search") return HOME.search(ctx);
-  if ((m = path.match(/^\/home\/([^/]+)$/))) return detail(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/home\/([^/]+)$/))) return (await import("./pdp.js")).detail(ctx, decodeURIComponent(m[1]));
   if (path === "/saved") return HOME.savedPage(ctx);
-  if (path === "/help") return PG.helpPage(ctx);
+  if (path === "/help") return (await import("./pages.js")).helpPage(ctx);
   if (path === "/messages" || path.startsWith("/messages/")) return messages(ctx, decodeURIComponent(path.split("/")[2] || ""));
   if (path === "/bookings") return bookings(ctx);
-  if (path === "/myhome" || path.startsWith("/myhome/")) return MYHOME.myHomePage(ctx, path.split("/")[2] || "");
-  if (path === "/tenants" || path.startsWith("/tenants/")) return TENANTS.tenantsPage(ctx, path.split("/")[2] || "maintenance");
-  if (path === "/agreements") return TENANCY.tenancyPage(ctx);
+  if (path === "/myhome" || path.startsWith("/myhome/")) return (await import("./myhome.js")).myHomePage(ctx, path.split("/")[2] || "");
+  if (path === "/tenants" || path.startsWith("/tenants/")) return (await import("./tenants.js")).tenantsPage(ctx, path.split("/")[2] || "maintenance");
+  if (path === "/agreements") return (await import("./tenancy.js")).tenancyPage(ctx);
   if (path === "/agent-access") return (await import("./phase8-agent-access.js")).agentAccessPage(ctx);
-  if (path === "/verification") return PHASE6.verificationPage(ctx);
-  if (path === "/support-cases") return PHASE6.supportCasesPage(ctx);
-  if (path === "/match") return MATCH.matchPage(ctx);
-  if (path === "/services") return SVC.servicesPage(ctx);
-  if (path === "/offers") return OFFERS.offersPage(ctx, PG.rentalsNav);
-  if (path === "/payments") return PG.paymentsPage(ctx);
-  if (path === "/applications") return PG.applicationsPage(ctx);
-  if (path === "/rentals") return PG.rentalPage(ctx);
-  if (path === "/documents") return PG.documentsPage(ctx);
-  if ((m = path.match(/^\/agent\/([^/]+)$/))) return PG.agentPage(ctx, decodeURIComponent(m[1]));
-  if ((m = path.match(/^\/book\/([^/]+)$/))) return PG.bookPage(ctx, decodeURIComponent(m[1]));
-  if ((m = path.match(/^\/apply\/([^/]+)$/))) return PG.applyPage(ctx, decodeURIComponent(m[1]));
-  if ((m = path.match(/^\/accept-call\/([^/]+)$/))) { const id = decodeURIComponent(m[1]); setTimeout(() => { ctx.go("#/"); CALLS.answerById(ctx, id, true); }); return { title: "Call", html: `<div class="empty"><h2>Connecting your call…</h2></div>` }; }
+  if (path === "/verification") return (await import("./phase6.js")).verificationPage(ctx);
+  if (path === "/support-cases") return (await import("./phase6.js")).supportCasesPage(ctx);
+  if (path === "/match") return (await import("./match.js")).matchPage(ctx);
+  if (path === "/services") return (await import("./services.js")).servicesPage(ctx);
+  if (path === "/offers") { const [offers, PG] = await Promise.all([import("./offers.js"), import("./pages.js")]); return offers.offersPage(ctx, PG.rentalsNav); }
+  if (path === "/payments") return (await import("./pages.js")).paymentsPage(ctx);
+  if (path === "/applications") return (await import("./pages.js")).applicationsPage(ctx);
+  if (path === "/rentals") return (await import("./pages.js")).rentalPage(ctx);
+  if (path === "/documents") return (await import("./pages.js")).documentsPage(ctx);
+  if ((m = path.match(/^\/agent\/([^/]+)$/))) return (await import("./pages.js")).agentPage(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/book\/([^/]+)$/))) return (await import("./pages.js")).bookPage(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/apply\/([^/]+)$/))) return (await import("./pages.js")).applyPage(ctx, decodeURIComponent(m[1]));
+  if ((m = path.match(/^\/accept-call\/([^/]+)$/))) { const id = decodeURIComponent(m[1]); setTimeout(async () => { try { ctx.go("#/"); const CALLS = await import("./calls.js"); CALLS.answerById(ctx, id, true); } catch { toast("We couldn’t open the call. Please try again."); } }); return { title: "Call", html: `<div class="empty"><h2>Connecting your call…</h2></div>` }; }
   if ((m = path.match(/^\/call\/([^/]+)$/))) { const cid = decodeURIComponent(m[1]); setTimeout(() => ctx.go("#/messages/" + cid)); return { title: "Calls", html: `<div class="empty"><h2>Opening your conversation…</h2></div>` }; }
   if (path === "/settings" || path.startsWith("/settings/")) return settings(ctx, path.split("/")[2] || "profile");
   if (path === "/support" || path === "/support/tickets" || path === "/support/suggestions" || path === "/support/data-requests" || path === "/support/services") return (await import("./dash.js")).supportPage(ctx, path.split("/")[2] || "");
@@ -101,6 +88,7 @@ export async function route(ctx) {
 
 // ---------- bookings / payments ----------
 async function bookings(ctx) {
+  const [PG, VS] = await Promise.all([import("./pages.js"), import("./viewsafe.js")]);
   const v = await st.myViewings(ctx.S.user);
   // Fill in who the agent is for viewings booked before the safety system existed.
   v.forEach((x) => { if (!x.agentName) x.agentName = "Faxton agent"; if (!x.trusted) x.trusted = VS.getTrusted(ctx.S.user.uid); });
@@ -148,6 +136,7 @@ const cacheThread = (cid, list) => { MSG_CACHE.delete(cid); MSG_CACHE.set(cid, l
 const EMOJI = ["😀", "😊", "😍", "👍", "🙏", "🎉", "🏠", "🔑", "📅", "📍", "💬", "✅", "❤️", "😅", "🤝", "👋"];
 async function messages(ctx, cid) {
   const me = ctx.S.user.uid, staff = !!(ctx.S.isAdmin || ctx.S.isOwner || ctx.S.role === "support");
+  const [SAFE, RC, CALLS] = await Promise.all([import("./safety.js"), import("./receipts.js"), import("./calls.js")]);
   const getMode = () => { try { return staff && sessionStorage.getItem("msgMode") === "faxton" ? "faxton" : "personal"; } catch { return "personal"; } };
   const html = `<div class="mx-shell ${cid ? "has-chat" : ""}"><aside class="mx-side" id="mxSide"></aside><section class="mx-chat" id="chat"></section></div>`;
   return { title: "Messages", bare: true, bleed: true, html,
@@ -409,9 +398,10 @@ async function messages(ctx, cid) {
           else if (c.listingId === "direct") role = "team";
           else { const l = await listingOf(c.listingId); uid = l?.ownerUid || c.agent.id || ""; const pb = await st.getPublic(uid); role = ["agent", "agency", "landlord"].includes(pb?.role) ? pb.role : "agent"; }
           const imgs = ms.filter((m) => m.image).map((m) => ({ type: "image", src: m.image }));
-          openProfile(ctx, { uid, name: o.name, avatar: o.avatar && !o.avatar.startsWith("data:") ? o.avatar : "", role, area: agentView ? c.area : "", media: ms.filter((m) => m.image || m.file), links: [...new Set(ms.flatMap((m) => (String(m.text || "").match(/https?:\/\/[^\s<>"']+/g) || [])))], onImage: (i) => openViewer(imgs, i),
+          const [PROFILE, PDP] = await Promise.all([import("./profile.js"), import("./pdp.js")]);
+          PROFILE.openProfile(ctx, { uid, name: o.name, avatar: o.avatar && !o.avatar.startsWith("data:") ? o.avatar : "", role, area: agentView ? c.area : "", media: ms.filter((m) => m.image || m.file), links: [...new Set(ms.flatMap((m) => (String(m.text || "").match(/https?:\/\/[^\s<>"']+/g) || [])))], onImage: (i) => PDP.openViewer(imgs, i),
             pinned: convs().find((z) => z.id === cid)?.pinned, onMessage: () => $("#ci")?.focus(), onCall: (k) => beginCall(c, k), onSearch: () => { const bar = $("#mxFindBar"); bar.hidden = false; $("#mxFindIn").focus(); },
-            onMedia: () => (imgs.length ? openViewer(imgs, 0) : toast("Documents are saved with their messages. Use the download button on each one.")), onPinned: () => jump(convs().find((z) => z.id === cid)?.pinned?.id),
+            onMedia: async () => (imgs.length ? (await import("./pdp.js")).openViewer(imgs, 0) : toast("Documents are saved with their messages. Use the download button on each one.")), onPinned: () => jump(convs().find((z) => z.id === cid)?.pinned?.id),
             ...(safety && safety.uid() ? { onBlock: () => safety.block(), blocked: safety.blocked() } : {}), ...(safety ? { onReport: () => safety.report() } : {}) });
         };
         const hav = $(".mx-hav"); if (hav) hav.onclick = showProfile;
@@ -421,7 +411,7 @@ async function messages(ctx, cid) {
         // call back from a missed-call card
         thread.addEventListener("click", (e) => { const cb = e.target.closest("[data-cb2]"); if (cb) beginCall(c, "voice"); });
         thread.addEventListener("click", (e) => { const dl = e.target.closest(".mx-dl"); if (!dl) return; e.preventDefault(); const m = msgOf(dl.closest("[data-mid]")?.dataset.mid); if (m?.file) SAFE.saveFile(m.file, m.fname || "file"); });
-        thread.addEventListener("click", (e) => { const a = e.target.closest("[data-act]"); if (a) { e.stopPropagation(); const r = a.getBoundingClientRect(); return openMM(a.dataset.act, r.left - 120, r.bottom + 6); } const g = e.target.closest("[data-goto]"); if (g) return jump(g.dataset.goto); const pc2 = e.target.closest("[data-pic]"); if (pc2) openViewer([{ type: "image", src: pc2.src }], 0); });
+        thread.addEventListener("click", (e) => { const a = e.target.closest("[data-act]"); if (a) { e.stopPropagation(); const r = a.getBoundingClientRect(); return openMM(a.dataset.act, r.left - 120, r.bottom + 6); } const g = e.target.closest("[data-goto]"); if (g) return jump(g.dataset.goto); const pc2 = e.target.closest("[data-pic]"); if (pc2) import("./pdp.js").then((PDP) => PDP.openViewer([{ type: "image", src: pc2.src }], 0)).catch(() => toast("Could not open this image.")); });
         thread.addEventListener("click", (e) => { const rb = e.target.closest("[data-rx]"); if (rb) { const m = msgOf(rb.dataset.mid2); if (m) react(m, rb.dataset.rx); } });
         thread.addEventListener("dblclick", (e) => { const b = e.target.closest(".mx-b"); const row = b?.closest("[data-mid]"); if (row && !e.target.closest("a,button,audio,.mx-vn")) { const m = msgOf(row.dataset.mid); if (m) react(m, "❤️"); } });
         thread.addEventListener("contextmenu", (e) => { const row = e.target.closest("[data-mid]"); if (row) { e.preventDefault(); openMM(row.dataset.mid, e.clientX, e.clientY); } });
@@ -552,8 +542,9 @@ const sw = (g, k, on, label) => `<button type="button" class="switch ${on ? "on"
 const swRow = (g, k, ic, t, d, on) => `<div class="rf-sw"><span class="rf-sw-ic">${icon(ic, 20, 1.7)}</span><div><b>${t}</b><p>${d}</p></div>${sw(g, k, on, t)}</div>`;
 const themeCards = (pref) => `<div class="rf-theme" role="radiogroup" aria-label="Theme">${[["light", "sun", "Light"], ["dark", "moon", "Dark"], ["system", "monitor", "Match my device"]].map(([k, i, l]) => `<button type="button" class="${pref === k ? "on" : ""}" role="radio" aria-checked="${pref === k}" data-theme-pref="${k}"><span class="rf-theme-prev ${k}"><i></i><i></i><i></i></span>${icon(i, 20, 1.6)}<b>${l}</b><em class="rf-rd"></em></button>`).join("")}</div>`;
 
-function settings(ctx, section) {
+async function settings(ctx, section) {
   const u = ctx.S.user, p = ctx.S.profile || {}, role = ctx.S.isOwner ? "owner" : ctx.S.role;
+  const [MYDATA, APPS] = await Promise.all([section === "account" ? import("./mydata.js") : Promise.resolve(null), section === "help" ? import("./apps.js") : Promise.resolve(null)]);
   if (!SET_TITLE[section]) section = "profile";
   const notify = { messages: true, viewings: true, applications: true, payments: true, offers: true, ...(p.notify || {}) }, privacy = { sharePhone: false, sharePrefs: true, showOnline: true, ...(p.privacy || {}) };
   const pr = p.prefs || {}, name = u.displayName || p.name || "", pwd = u.providerData.some((x) => x.providerId === "password"), google = u.providerData.some((x) => x.providerId === "google.com");
@@ -565,7 +556,7 @@ function settings(ctx, section) {
       <p class="rf-meta" style="margin-top:10px"><span id="dataLast">${lastDl()}</span> We check it’s you first, and keep a note that you downloaded it, never what was in it.</p>
       <div class="rf-actions"><button class="btn ghost" id="dataFix">Ask for a correction</button><a class="btn ghost" href="#/privacy">Read the Privacy Policy</a></div>
       <p class="rf-meta" style="margin-top:6px">To have your account and data deleted, use “Delete account” below.</p>`);
-  const shell = APPS.shellInfo(), autoUpd = !!pr.autoUpdate;
+  const shell = APPS?.shellInfo() || null, autoUpd = !!pr.autoUpdate;
   const updCard = card("App updates", shell ? `You’re using the ${shell.platform.startsWith("mac") ? "Mac" : shell.platform === "windows" ? "Windows" : shell.platform === "android" ? "Android" : "iPhone"} app, version ${esc(shell.version)}.` : "On the web you always get the newest version automatically. Installed apps can update themselves too.",
     `<div class="rf-sw first"><span class="rf-sw-ic">${icon("download", 20, 1.7)}</span><div><b>Automatic updates</b><p>Download new versions as soon as they’re ready.</p></div><button type="button" class="switch ${autoUpd ? "on" : ""}" role="switch" aria-checked="${autoUpd}" id="autoUpd" aria-label="Automatic updates"><i></i></button></div>${shell ? `<div class="rf-actions"><button class="btn" id="chkUpd">Check for updates</button></div>` : ""}`);
   const apCard = card("Theme", "Choose how Faxton Rentals looks on your device.", themeCards(ctx.themePref()));
@@ -606,8 +597,8 @@ function settings(ctx, section) {
   return { title: "Settings", html: `<div class="rf-set">${nav}<div class="rf-set-main"><div class="rf-set-head"><div><h1 class="rf-h1">${h1}</h1><p class="rf-sub">${sub}</p></div><button type="button" class="back-btn" data-back aria-label="Go back">${icon("left", 18)} Back</button></div>${body}</div></div>`,
     mount() {
       if (ctx.S.isAdmin && section === "profile") import("./dash.js").then((m) => m.mountRelayCard($("#relayHost"), ctx)).catch(() => {});
-      const save = async (patch, msg = "Saved.") => { try { await st.saveProfile(u.uid, patch); ctx.S.profile = { ...(ctx.S.profile || {}), ...patch }; toast(msg); } catch (x) { toast(fxErr(x)); throw x; } };
-      const lk = $("#lockCard"); if (lk) LOCK.mountCard(lk, ctx.S.user, ctx.logout);
+      const save = async (patch, msg = "Saved.") => { try { const saved = await st.saveProfile(u.uid, patch); ctx.S.profile = { ...(ctx.S.profile || {}), ...(saved || patch) }; toast(msg); return saved; } catch (x) { toast(fxErr(x)); throw x; } };
+      const lk = $("#lockCard"); if (lk) import("./applock.js").then((LOCK) => LOCK.mountCard(lk, ctx.S.user, ctx.logout)).catch(() => {});
       const del = $("#delAcct"); if (del) del.onclick = () => { const m = modal(`<div class="rf-dlg"><h2>Delete your account?</h2><p class="rf-dlg-p">Our team reviews deletion requests, which takes about a day. Your saved homes, messages and details are removed once it’s approved. You can cancel before then.</p><label class="rf-fl">Type <b>DELETE</b> to confirm<input id="dc" autocomplete="off"></label><div class="rf-dlg-act"><button class="btn" id="dcNo">Keep my account</button><button class="btn red" id="dcYes" disabled>Request deletion</button></div></div>`);
         $("#dc", m.el).oninput = (e) => ($("#dcYes", m.el).disabled = e.target.value.trim() !== "DELETE"); $("#dcNo", m.el).onclick = () => m.close();
         $("#dcYes", m.el).onclick = async () => { try { const d = { status: "pending", requestedAt: Date.now() }; await st.setDeletion(u.uid, d); ctx.S.profile = { ...(ctx.S.profile || {}), deletion: d }; m.close(); toast("Request sent. We’ll review it within about a day."); ctx.render(); } catch (x) { toast(fxErr(x)); } }; };
@@ -634,7 +625,7 @@ function settings(ctx, section) {
           const ph = $("#ph").value.trim(); if (ph && !/^[+\d][\d\s-]{6,}$/.test(ph)) return (err.textContent = "That phone number doesn’t look right. Use digits, like 0803 000 0000.");
           const btn = pf.querySelector("button[type=submit]"); btn.disabled = true;
           try { await updateProfile(auth.currentUser, { displayName: nm }); const L = loc.commit(), country = L.country, city = L.lga.trim() || L.city, about = ($("#ab")?.value || "").trim();
-            await save({ name: nm, phone: ph, ...resFields({ country, state: L.state, lga: L.lga, city }), prefs: { ...(ctx.S.profile?.prefs || {}), area: $("#pl").value, type: $("#pt").value, budget: $("#pb").value } }, "Profile saved.");
+            await save({ name: nm, phone: ph, bio: about, ...resFields({ country, state: L.state, lga: L.lga, city }), prefs: { ...(ctx.S.profile?.prefs || {}), area: $("#pl").value, type: $("#pt").value, budget: $("#pb").value } }, "Profile saved.");
             st.syncPublic(ctx.S.user.uid, { name: nm, about, city, country, ...(ctx.S.profile?.photo ? { photo: ctx.S.profile.photo } : {}) }); ctx.render(); } catch {} finally { btn.disabled = false; }
         };
         const pick = () => $("#photo").click(); $("#photoBtn").onclick = pick; $("#photoBtn2").onclick = pick;
@@ -663,6 +654,6 @@ function settings(ctx, section) {
 // The console is a set of modules loaded only for staff: ax.js (components), ax-list.js (list + drawer), admin2.js (pages), dash.js (dashboards).
 async function admin(ctx, sub) {
   if (!ctx.S.isAdmin) return { title: "Admin", html: `<div class="empty"><h2>Admin access required</h2><p>Your account isn’t an administrator. Ask the owner to promote your account.</p><p style="margin-top:14px"><a class="btn" href="#/">Back home</a></p></div>` };
-  if (sub === "get-app") return APPS.installationsPage(ctx);
+  if (sub === "get-app") return (await import("./apps.js")).installationsPage(ctx);
   return (await import("./admin2.js")).route(ctx, sub);
 }

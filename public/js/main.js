@@ -1,6 +1,4 @@
-import { detectTenant } from "./myhome.js";
 import * as G from "./gate.js";
-import * as LOCK from "./applock.js";
 import { auth, db, google, reauthenticateWithCredential, reauthenticateWithPopup } from "./firebase.js";
 import { GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithCredential, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification, deleteUser, setPersistence, browserLocalPersistence, browserSessionPersistence }
@@ -10,15 +8,13 @@ import { patch as patchDoc } from "./store.js";
 import { $, $$, esc, icon, logo, initials, toast, friendlyErr, modal } from "./ui.js";
 import { getProfile, getSaved, toggleSaved, getOwnerUid, claimOwnership, watchConversations, watchStaffConversations, watchProfile, watchNotifications, watchAllNotifications, markNotificationRead, markAllNotificationsRead, watchPendingVerifications, deleteProfile, saveProfile, logStaffEvent, watchStaffEvents } from "./store.js";
 import * as V from "./views.js";
-import { startUpdateWatch, stopUpdateWatch, syncShellAutoUpdate } from "./apps.js";
 import { startTour, tourSeen, resetTour } from "./tour.js";
 import { playSound, setSounds } from "./sound.js";
-import { verifyPopup, verifiedPopup, askResidence } from "./onboard.js";
+import { verifiedPopup, askResidence } from "./onboard.js";
 import { resFields } from "./loc.js";
 import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
 import { toBackendOnboardingPayload } from "./api-onboarding-mapper.js";
-import { watchIncoming } from "./calls.js";
 import "./lightbox.js";
 import { siteFooter, wireFooter } from "./footer.js";
 import { syncPublic } from "./store.js";
@@ -27,6 +23,7 @@ import { syncPushDevice, removePushDevice, requestPushPermission, pushAvailable 
 
 export const S = { notes: [], evNotes: [], msgNotes: [], shownNotes: new Set(), pendingV: 0, nav: 0, unread: 0, staffUnread: 0, unsubConvs: null, unsubStaffConvs: null, user: null, profile: null, saved: new Set(), ready: false, cleanups: [], ownerUid: null, isOwner: false, isAdmin: false, role: "renter" };
 const app = $("#app");
+let lockRuntime = null;
 
 // ---------- theme ----------
 export const theme = () => document.documentElement.dataset.theme;
@@ -83,14 +80,14 @@ function adminShell(path, inner, view, role = "") {
 // ---- navigation chrome: the desktop header, the phone's four-icon bar and its "Me" sheet ----
 // Phone bar (<= 860px): Home, Search, Messages, Me. Everything else lives in the Me sheet. The staff consoles (adminShell) draw their own bar.
 const BAR = [["/", "home", "homeFill", "Home"], ["/search", "search", "searchFill", "Search"], ["/messages", "msg", "msgFill", "Messages"]];
-const ME_PATHS = ["/settings", "/saved", "/bookings", "/payments", "/documents", "/rentals", "/applications", "/apply", "/book", "/offers", "/agreements", "/verification", "/support-cases", "/myhome", "/match", "/help", "/compare"];
+const ME_PATHS = ["/renter-dashboard", "/settings", "/saved", "/bookings", "/payments", "/documents", "/rentals", "/applications", "/apply", "/book", "/offers", "/agreements", "/verification", "/support-cases", "/myhome", "/match", "/help", "/compare"];
 const pathIs = (path, h) => path === h || path.startsWith(h + "/");
 const navOn = (path, h) => (h === "/" ? path === "/" : h === "/search" ? path === "/search" || path.startsWith("/home/") : h === "/rentals" ? ["/rentals", "/bookings", "/payments", "/documents", "/applications", "/apply", "/offers", "/agreements"].some((p) => pathIs(path, p)) : pathIs(path, h));
 const unreadTxt = (n) => (n > 99 ? "99+" : n || "");
 const roleLabel = () => (S.isOwner ? "Owner" : S.tenant ? "Tenant" : { renter: "Renter", landlord: "Home owner", agency: "Agency", agent: "Agent", support: "Support", admin: "Admin" }[S.role] || "Member");
 // One list feeds both the desktop account menu and the phone sheet. A fourth entry of 1 means "the top bar already links here" (left out of the desktop menu).
 const meGroups = () => {
-  const dash = S.isAdmin ? ["/admin", "building", "Admin console"] : ROLE_UI[S.role] ? [ROLE_UI[S.role].home, "building", "My dashboard"] : null;
+  const dash = S.isAdmin ? ["/admin", "building", "Admin console"] : ROLE_UI[S.role] ? [ROLE_UI[S.role].home, "building", "My dashboard"] : S.role === "renter" ? ["/renter-dashboard", "grid", "Renter dashboard"] : null;
   return [
     [S.tenant ? ["/myhome", "home", "My home"] : ["/rentals", "folder", "My rentals"], ["/saved", "heart", "Saved homes", 1], ["/bookings", "calDots", "Viewings"], ["/offers", "tag", "Offers"], ["/agreements", "file-check", "Agreements"], ["/payments", "card", "Payments"], ["/documents", "doc", "Documents"]],
     [["/match", "sparkle", "Smart Home Match"], ...(apiConfigured() ? [["/verification", "shield-check", "Verify account"], ["/support-cases", "life-buoy", "Help, reports & disputes"]] : []), ["/help", "headset", "Contact us", 1], ["/settings", "cog", "Settings"]],
@@ -258,7 +255,7 @@ export async function render() {
   wire();
   scrollTo(0, 0);
   view.mount?.(app, ctx);
-  if (S.user) { startUpdateWatch(S); syncShellAutoUpdate(S.profile?.prefs?.autoUpdate); } else stopUpdateWatch();
+  if (S.user) import("./apps.js").then((APPS) => { if (S.user?.uid !== u.uid) return; APPS.startUpdateWatch(S); APPS.syncShellAutoUpdate(S.profile?.prefs?.autoUpdate); }).catch(() => {});
   // Never start a tour on top of the "Check your email" screen or a legal page; it starts once the account is verified and the real home shows.
   const gated = !!S.user && (G.needsVerify(S.user) || LEGAL_PATHS.includes(path));
   const tk = !S.user || gated ? null : path === "/" ? (S.isAdmin || ROLE_UI[S.role] ? null : "renter") : S.isAdmin && path === "/admin" ? "admin" : ROLE_UI[S.role]?.home === path ? S.role : null;
@@ -294,6 +291,10 @@ function wire() {
 const profileEnsureInFlight = new Map();
 async function ensureProfile(u, extra = {}) {
   if (!u?.uid) throw new TypeError("A signed-in user is required to create a profile.");
+  // Firebase can fire onAuthStateChanged before signUp() reaches its explicit
+  // ensureProfile call. Reuse the pending signup intent so that first profile
+  // creation cannot silently default a selected non-renter role to renter.
+  const intent = extra?.role ? extra : (pendingSignupProfileIntent || pendingGoogleProfileIntent || extra);
   const existing = profileEnsureInFlight.get(u.uid);
   if (existing) return existing;
 
@@ -302,19 +303,19 @@ async function ensureProfile(u, extra = {}) {
     const result = await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       if (snap.exists()) return { profile: snap.data(), created: false };
-      const role = extra.role || "renter";
-      const d = { name: u.displayName || extra.name || "", email: u.email, saved: [], createdAt: serverTimestamp(), onboarding: { completed: false } };
+      const role = intent.role || "renter";
+      const d = { name: u.displayName || intent.name || "", email: u.email, saved: [], createdAt: serverTimestamp(), onboarding: { completed: false } };
       if (role === "agency") {
-        if (extra.details) d.agency = extra.details;
+        if (intent.details) d.agency = intent.details;
         d.verification = { status: "pending", kind: "agency", requestedAt: Date.now() };
       } else if (role === "agent") {
-        if (extra.details) d.agentInfo = extra.details;
+        if (intent.details) d.agentInfo = intent.details;
         d.verification = { status: "pending", kind: "agent", requestedAt: Date.now() };
       } else if (role === "landlord") {
         d.verification = { status: "pending", kind: "landlord", requestedAt: Date.now() };
       }
-      d.role = role; if (extra.photo) d.photo = extra.photo;
-      const res = extra.residence || (extra.details?.country ? { country: extra.details.country, state: extra.details.state, lga: extra.details.lga, city: extra.details.city } : null);
+      d.role = role; if (intent.photo) d.photo = intent.photo;
+      const res = intent.residence || (intent.details?.country ? { country: intent.details.country, state: intent.details.state, lga: intent.details.lga, city: intent.details.city } : null);
       if (res?.country) Object.assign(d, resFields(res));
       tx.set(ref, d);
       return { profile: d, created: true };
@@ -698,8 +699,8 @@ async function refreshAuthState(u) {
       if (wasOwner !== S.isOwner || wasRole !== S.role) render();
     });
     // Approved tenants get a My Home dashboard instead of "My rentals". The lookup never holds up sign-in for long.
-    S.tenant = null; if (!S.isAdmin && S.role === "renter") detectTenant(u).then((tenant) => { if (S.user?.uid === u.uid && tenant) { S.tenant = tenant; render(); } }).catch(() => {});
-    S.unsubCalls?.(); S.unsubCalls = watchIncoming({ S, user: u }, S.isAdmin || S.role === "support");
+    S.tenant = null; if (!S.isAdmin && S.role === "renter") import("./myhome.js").then(({ detectTenant }) => detectTenant(u)).then((tenant) => { if (S.user?.uid === u.uid && tenant) { S.tenant = tenant; render(); } }).catch(() => {});
+    S.unsubCalls?.(); S.unsubCalls = null; import("./calls.js").then(({ watchIncoming }) => { if (S.user?.uid !== u.uid) return; S.unsubCalls = watchIncoming({ S, user: u }, S.isAdmin || S.role === "support"); }).catch((error) => console.warn("Incoming-call monitoring could not start.", error?.message || ""));
     S.unsubVerif?.(); S.unsubVerif = null;
     S.unsubStaffEv?.(); S.unsubStaffEv = null; S.unsubStaffConvs?.(); S.unsubStaffConvs = null; S.evNotes = []; S.msgNotes = []; S.staffUnread = 0;
     if (S.isAdmin || S.role === "support") { S.unsubStaffEv = startStaffEvents(u); S.unsubStaffConvs = startStaffMessages(u); }
@@ -707,7 +708,7 @@ async function refreshAuthState(u) {
       if (first && n) toast(`${n} verification request${n > 1 ? "s" : ""} waiting for you.`); else if (!first && grew) toast("New verification request: an agency or agent is waiting for you."); first = false; }); }
   }
   // App lock: ask for the fingerprint once when the app opens (and again after being away; see applock.js).
-  if (u) { if (S.lockedFor !== u.uid) { S.lockedFor = u.uid; LOCK.arm(u, logout); } else LOCK.refreshArm(u, logout); } else S.lockedFor = null;
+  if (u) { import("./applock.js").then((LOCK) => { if (S.user?.uid !== u.uid) return; lockRuntime = LOCK; if (S.lockedFor !== u.uid) { S.lockedFor = u.uid; LOCK.arm(u, logout); } else LOCK.refreshArm(u, logout); }).catch(() => {}); } else { S.lockedFor = null; lockRuntime?.refreshArm(null, logout); }
   S.saved = new Set(u ? S.profile?.saved || [] : await getSaved(u));
   S.unsubConvs?.(); S.unsubConvs = null; S.unread = 0; S.hasConvs = false; S.openChat = "";
   PRES.stop(false);
@@ -734,10 +735,10 @@ new MutationObserver(() => $$(".tbl-wrap table").forEach((t) => { const hd = [..
 (function splash() {
   const el = $("#splash"), root = document.documentElement;
   if (!el || root.classList.contains("no-splash")) return;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, started = performance.now(), MIN = reduce ? 600 : 2500;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, started = performance.now(), MIN = reduce ? 350 : 1500;
   let done = false;
   const finish = () => { if (done) return; done = true; try { sessionStorage.setItem("splashed", "1"); } catch {} el.classList.add("leave"); root.classList.add("ready"); document.dispatchEvent(new Event("splash-done")); setTimeout(() => el.remove(), 1000); };
-  const poll = setInterval(() => { if (S.ready && performance.now() - started >= MIN) { clearInterval(poll); finish(); } }, 100);
+  const poll = setInterval(() => { if (S.ready && el.classList.contains("assets-ready") && performance.now() - started >= MIN) { clearInterval(poll); finish(); } }, 100);
   el.addEventListener("click", () => { if (S.ready) { clearInterval(poll); finish(); } });
   setTimeout(() => { clearInterval(poll); finish(); }, 9000); // never get stuck, even offline
 })();
