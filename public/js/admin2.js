@@ -185,6 +185,10 @@ async function addListingDialog(ctx, ls, list) {
     <p class="ax-err full" role="alert" id="nle"></p></form>`, footer: `${btn("Cancel", { attrs: "data-x" })}${btn("Create listing", { v: "primary", attrs: "data-ok" })}` });
   const loc = mountLoc(d.el, { ids: { country: "nlCountry", state: "nlState", lga: "nlLga" }, area: { id: "nlArea" }, cityId: "nlCity" });
   let where = null;
+  // Reuse the same backend draft if a media upload or review submission needs to be retried.
+  let backendPropertyId = null;
+  const uploadedPhotoFiles = new WeakSet();
+  const uploadedVideoFiles = new WeakSet();
   $("#nlLoc", d.el).addEventListener("click", async () => {
     const pin = await pickLocation({ lat: where?.lat, lng: where?.lng });
     if (pin) { where = pin; $("#nlLocT", d.el).textContent = "Saved (" + pin.lat.toFixed(4) + ", " + pin.lng.toFixed(4) + ")"; }
@@ -233,27 +237,35 @@ async function addListingDialog(ctx, ls, list) {
         if (im.length || vd.length) throw new Error("Use the upload fields for backend listings. External media links are not supported here yet.");
         const propertyType = /house|duplex/i.test(f.type) ? "house" : /room|studio/i.test(f.type) ? "room" : "apartment";
         const api = await import("./api-properties.js");
-        const property = await api.createBackendPropertyFromListing({
-          title: f.title.trim(), description: f.desc.trim(), ...P,
-          addressLine: String(f.streetAddress).trim(), latitude: where?.lat ?? null, longitude: where?.lng ?? null,
-          propertyType, propertySubtype: f.type, listingMode: f.type === "Shortlet" ? "shortlet" : "long_term",
-          priceAmount: +f.price, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
-          buildingType: f.buildingType, parking: +f.parking || 0, amenities: [], features
-        });
+        if (!backendPropertyId) {
+          const property = await api.createBackendPropertyFromListing({
+            title: f.title.trim(), description: f.desc.trim(), ...P,
+            addressLine: String(f.streetAddress).trim(), latitude: where?.lat ?? null, longitude: where?.lng ?? null,
+            propertyType, propertySubtype: f.type, listingMode: f.type === "Shortlet" ? "shortlet" : "long_term",
+            priceAmount: +f.price, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
+            buildingType: f.buildingType, parking: +f.parking || 0, amenities: [], features
+          });
+          backendPropertyId = property.id;
+        }
         const status = $("#nlUploadStatus", d.el);
+        if (backendPropertyId) status.textContent = "Saving media to the same listing draft…";
         const total = photoFiles.length + videoFiles.length;
         let doneCount = 0;
         for (const file of photoFiles) {
+          if (uploadedPhotoFiles.has(file)) continue;
           status.textContent = "Uploading " + file.name + "…";
-          await api.uploadBackendPropertyImage(property.id, file);
+          await api.uploadBackendPropertyImage(backendPropertyId, file);
+          uploadedPhotoFiles.add(file);
           doneCount++; status.textContent = "Uploaded " + doneCount + " of " + total + " files.";
         }
         for (const file of videoFiles) {
+          if (uploadedVideoFiles.has(file)) continue;
           status.textContent = "Uploading " + file.name + "…";
-          await api.uploadBackendPropertyVideo(property.id, file);
+          await api.uploadBackendPropertyVideo(backendPropertyId, file);
+          uploadedVideoFiles.add(file);
           doneCount++; status.textContent = "Uploaded " + doneCount + " of " + total + " files.";
         }
-        await api.submitBackendPropertyForReview(property.id);
+        await api.submitBackendPropertyForReview(backendPropertyId);
         data.invalidate("listings"); changed(); d.close(); toast("Property submitted for review."); return;
       }
       if (photoFiles.length || videoFiles.length) throw new Error("Direct uploads require the Faxton backend to be configured. Please try again later.");
