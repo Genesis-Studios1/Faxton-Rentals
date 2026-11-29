@@ -443,9 +443,15 @@ export const syncPublic = async (uid, d) => {
   const safe = { ...d };
   if (apiConfigured() && typeof safe.photo === "string" && /^https:\/\//i.test(safe.photo)) {
     // Signed R2 links expire. Reuse the durable compressed mirror from the legacy user document.
-    const legacy = await getDoc(doc(db, "users", uid)).catch(() => null);
-    const durablePhoto = legacy?.exists() ? legacy.data()?.photo : "";
-    safe.photo = typeof durablePhoto === "string" && durablePhoto.startsWith("data:image/") ? durablePhoto : deleteField();
+    let legacy = null;
+    try { legacy = await getDoc(doc(db, "users", uid)); } catch {}
+    if (legacy) {
+      const durablePhoto = legacy.exists() ? legacy.data()?.photo : "";
+      safe.photo = typeof durablePhoto === "string" && durablePhoto.startsWith("data:image/") ? durablePhoto : deleteField();
+    } else {
+      // A temporary Firestore read failure must not erase a previously saved public avatar.
+      delete safe.photo;
+    }
   }
   if (!Object.keys(safe).length) return;
   await setDoc(doc(db, "profiles", uid), { ...safe, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
