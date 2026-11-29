@@ -19,8 +19,8 @@ import "./lightbox.js";
 import { siteFooter, wireFooter } from "./footer.js";
 import { syncPublic } from "./store.js";
 import * as PRES from "./presence.js";
-import { syncPushDevice, removePushDevice, requestPushPermission, pushAvailable } from "./push-notifications.js";
-
+let pushNotificationsPromise;
+const loadPushNotifications = () => pushNotificationsPromise ||= import("./push-notifications.js");
 export const S = { notes: [], evNotes: [], msgNotes: [], shownNotes: new Set(), pendingV: 0, nav: 0, unread: 0, staffUnread: 0, unsubConvs: null, unsubStaffConvs: null, user: null, profile: null, saved: new Set(), ready: false, cleanups: [], ownerUid: null, isOwner: false, isAdmin: false, role: "renter" };
 const app = $("#app");
 let lockRuntime = null;
@@ -607,7 +607,7 @@ async function reauthGoogle(user) {
   if (inAppShell()) { const { idToken, accessToken } = await nativeGoogleToken(); await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken, accessToken || undefined)); return; }
   await reauthenticateWithPopup(user, google);
 }
-const logout = async () => { PRES.stop(); try { await removePushDevice(); } catch {} return signOut(auth); };
+const logout = async () => { PRES.stop(); try { const push = await loadPushNotifications(); await push.removePushDevice(); } catch {} return signOut(auth); };
 // "Are you sure?" before signing out, with a red button.
 function confirmSignOut() {
   return new Promise((res) => {
@@ -618,15 +618,16 @@ function confirmSignOut() {
 }
 // Browser notifications: asked once, on the first visit after signing in or up.
 const sysNotify = (title, body = "") => { try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification(title, { body, icon: "assets/mark.svg" }); } catch {} };
-function askNotifications() {
-  if (!pushAvailable()) return;
+async function askNotifications() {
+  const push = await loadPushNotifications().catch((e) => { console.warn("[Faxton] Push notifications unavailable", e); return null; });
+  if (!push?.pushAvailable() || !S.user) return;
   const k = "notif_" + S.user.uid;
   try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch { return; }
   const m = modal(`<div class="so-pop"><span class="vf-ic">${icon("bell", 30)}</span><h2>Turn on notifications?</h2><p class="muted">Get alerts for new messages, viewing confirmations and account updates, so you never miss a reply.</p><div class="so-act"><button class="btn" id="nfNo">Not now</button><button class="btn primary" id="nfYes">Turn on</button></div></div>`);
   $("#nfNo", m.el).onclick = () => m.close();
   $("#nfYes", m.el).onclick = async () => {
     m.close();
-    const granted = await requestPushPermission();
+    const granted = await push.requestPushPermission();
     toast(granted ? "Notifications are on." : "Notifications could not be enabled. You can try again in your device or browser settings.");
   };
 }
@@ -723,7 +724,18 @@ async function refreshAuthState(u) {
     $$("[data-unread]").forEach((b) => { b.textContent = unreadTxt(n); b.hidden = !n; });
   });
 }
-onAuthStateChanged(auth, async (u) => { try { await refreshAuthState(u); if (u && "Notification" in window && Notification.permission === "granted") void syncPushDevice(u); } catch (e) { console.error(e); } S.ready = true; render(); });
+onAuthStateChanged(auth, async (u) => {
+  try { await refreshAuthState(u); }
+  catch (e) { console.error(e); }
+  // Optional push setup must not delay the first rendered screen.
+  S.ready = true;
+  render();
+  if (u && "Notification" in window && Notification.permission === "granted") {
+    void loadPushNotifications()
+      .then((push) => S.user?.uid === u.uid ? push.syncPushDevice(u) : null)
+      .catch((e) => console.warn("[Faxton] Push device sync unavailable", e));
+  }
+});
 // Opening or leaving a chat inside Messages swaps the thread in place (no new page, no new listeners); see views.js messages().
 addEventListener("hashchange", () => { if (AXS?.softNav() || S.msgNav?.(parse().path)) { S.nav++; return; } S.nav++; render(); });
 matchMedia("(max-width: 860px)").addEventListener?.("change", () => render());
