@@ -438,13 +438,17 @@ export const pinMessage = (cid, pin) => updateDoc(doc(db, "conversations", cid),
 // ---- public profile cards (what people see when they tap a picture) ----
 const pubCache = new Map();
 export const getPublic = async (uid) => { if (!uid) return null; if (pubCache.has(uid)) return pubCache.get(uid); let v = null; try { const s = await getDoc(doc(db, "profiles", uid)); v = s.exists() ? s.data() : null; } catch {} pubCache.set(uid, v); return v; };
-export const syncPublic = (uid, d) => {
+export const syncPublic = async (uid, d) => {
   pubCache.delete(uid);
-  // R2 avatar URLs are signed and expire. Keep the durable compressed data-URL mirror instead of overwriting it with a temporary URL.
   const safe = { ...d };
-  if (apiConfigured() && typeof safe.photo === "string" && /^https:\/\//i.test(safe.photo)) delete safe.photo;
-  if (!Object.keys(safe).length) return Promise.resolve();
-  return setDoc(doc(db, "profiles", uid), { ...safe, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+  if (apiConfigured() && typeof safe.photo === "string" && /^https:\/\//i.test(safe.photo)) {
+    // Signed R2 links expire. Reuse the durable compressed mirror from the legacy user document.
+    const legacy = await getDoc(doc(db, "users", uid)).catch(() => null);
+    const durablePhoto = legacy?.exists() ? legacy.data()?.photo : "";
+    safe.photo = typeof durablePhoto === "string" && durablePhoto.startsWith("data:image/") ? durablePhoto : deleteField();
+  }
+  if (!Object.keys(safe).length) return;
+  await setDoc(doc(db, "profiles", uid), { ...safe, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
 };
 // An admin opening the Users page marks everyone already verified on their public card too.
 export const syncVerified = (users) => Promise.all(users.filter((u) => u.verified === true && u.id).map((u) => setDoc(doc(db, "profiles", u.id), { name: u.agency?.business || u.name || "User", role: u.role || "", photo: u.photo || "", verified: true, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {})));
