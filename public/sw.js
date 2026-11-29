@@ -10,7 +10,7 @@
 //  - A new release waits until the person taps "Reload" in the "A new version is ready" message (see js/robust.js).
 //
 // RELEASE: BUILD below must equal BUILD in js/ui.js and the ?v= in public/app/index.html. Run `node scripts/check-release.mjs` before deploying.
-const BUILD = "2026-11-29.03";
+const BUILD = "2026-11-29.04";
 const PRE = "faxton-" + BUILD;   // saved on install, thrown away on the next release
 const RT = "faxton-rt";          // pictures, fonts, SDK scripts picked up while browsing (size-capped, survives releases)
 const RT_MAX = 160;
@@ -21,7 +21,7 @@ const OFFLINE = "offline"; // offline.html, served without the .html because Fir
 const CORE = ["./", "/app", OFFLINE, "manifest.webmanifest", "css/fonts.css" + V, "css/theme.css" + V, "css/app.css" + V, "css/shell.css" + V, "css/home.css" + V, "css/flow.css" + V, "css/admin.css" + V, "css/chat.css" + V, "css/auth.css" + V, "css/robust.css" + V, "js/boot.js" + V, "js/robust.js" + V, "js/main.js" + V, "js/lightbox.js" + V];
 // Nice to have offline: the rest of the app's modules and the first screens' pictures. A missing one never breaks the install.
 const EXTRA = [
-  "assets/mark.svg", "img/splash-final.webp", "icons/icon-192.png", "icons/favicon.svg?v=2",
+  "assets/mark.svg", "img/splash-base.webp", "img/splash-lines.webp", "img/splash-final.webp", "icons/icon-192.png", "icons/favicon.svg?v=2",
   "fonts/inter-latin-400-normal.woff2", "fonts/inter-latin-500-normal.woff2", "fonts/inter-latin-600-normal.woff2", "fonts/inter-latin-700-normal.woff2",
   "fonts/inter-tight-latin-600-normal.woff2", "fonts/inter-tight-latin-700-normal.woff2", "fonts/inter-tight-latin-800-normal.woff2",
   ...["admin2", "application-tools", "renter-dashboard", "phase8-agent-access", "gphoto", "listing-media", "listing-media-core", "applock", "receipts", "presence", "mydata", "mydata-ui", "ax-list", "ax-sections", "ax-shell", "dash", "installs", "paymentspage", "apps", "area", "authkit", "authviews", "calls", "cards", "countries", "dd", "feedback", "firebase", "footer", "fx", "gate", "sound", "home", "legal", "loc", "maps", "match", "ng-lga", "myhome", "offers", "onboard", "pages", "paymentinfo", "pdp", "profile", "safety", "services", "store", "tenancy", "phase6", "tenants", "tour", "ui", "views", "viewsafe", "push-config", "push-notifications"].map((n) => "js/" + n + ".js"),
