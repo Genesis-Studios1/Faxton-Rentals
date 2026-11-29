@@ -730,14 +730,16 @@ async function refreshAuthState(u) {
   });
 }
 onAuthStateChanged(auth, async (u) => {
-  try {
-    await refreshAuthState(u);
-    if (u && "Notification" in window && Notification.permission === "granted") {
-      try { const push = await loadPushNotifications(); if (S.user?.uid === u.uid) await push.syncPushDevice(u); }
-      catch (e) { console.warn("[Faxton] Push device sync unavailable", e); }
-    }
-  } catch (e) { console.error(e); }
+  try { await refreshAuthState(u); }
+  catch (e) { console.error(e); }
+  // Push registration is useful after sign-in, but it must never hold the first screen
+  // behind a separate service-worker/token network round-trip.
   S.ready = true; render();
+  if (u && "Notification" in window && Notification.permission === "granted") {
+    void loadPushNotifications()
+      .then((push) => S.user?.uid === u.uid ? push.syncPushDevice(u) : null)
+      .catch((e) => console.warn("[Faxton] Push device sync unavailable", e));
+  }
 });
 // Opening or leaving a chat inside Messages swaps the thread in place (no new page, no new listeners); see views.js messages().
 addEventListener("hashchange", () => { if (AXS?.softNav() || S.msgNav?.(parse().path)) { S.nav++; return; } S.nav++; render(); });
