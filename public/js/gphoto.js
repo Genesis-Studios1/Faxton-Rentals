@@ -33,7 +33,8 @@ export async function useGooglePhoto(S) {
   const saved = await saveProfile(u.uid, { photo: data });
   const photo = typeof saved?.photo === "string" ? saved.photo : data;
   S.profile = { ...(S.profile || {}), photo };
-  // Keep a durable compressed mirror for legacy public cards; the active profile keeps its fresh R2 URL.\n  await syncPublic(u.uid, { photo: data });
+  // Keep a durable compressed mirror for legacy public cards; the active profile keeps its fresh R2 URL.
+  await syncPublic(u.uid, { photo: data });
   return photo;
 }
 export function askGooglePhoto(S, onDone) {
