@@ -939,3 +939,7 @@ select.ax-input{appearance:none;padding-right:34px;background:var(--ax-surface) 
 .np-form .nl-section .ax-am{gap:9px}
 .np-form .nl-media-section input[type=file]{display:block;width:100%;min-height:44px;padding:8px;border:1px dashed var(--ax-border-strong);border-radius:10px;background:var(--ax-surface);font-size:12px}
 @media(max-width:640px){.np-form{grid-template-columns:minmax(0,1fr);gap:14px}.np-form>.full{grid-column:1}.np-form .nl-section{padding:13px!important}}
+
+/* Clarify ownership for admin-created backend listings. */
+.nl-owner-note{padding:12px 14px;border:1px solid var(--ax-border);border-radius:10px;background:var(--ax-surface-2)}
+.nl-owner-note p{margin:5px 0 0;line-height:1.5}
