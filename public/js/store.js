@@ -457,7 +457,12 @@ export const syncPublic = async (uid, d) => {
   await setDoc(doc(db, "profiles", uid), { ...safe, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
 };
 // An admin opening the Users page marks everyone already verified on their public card too.
-export const syncVerified = (users) => Promise.all(users.filter((u) => u.verified === true && u.id).map((u) => setDoc(doc(db, "profiles", u.id), { name: u.agency?.business || u.name || "User", role: u.role || "", photo: u.photo || "", verified: true, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {})));
+export const syncVerified = (users) => Promise.all(users.filter((u) => u.verified === true && u.id).map((u) => {
+  // Backend profile photos may be short-lived signed R2 URLs; verification sync must not overwrite the durable public avatar.
+  const profile = { name: u.agency?.business || u.name || "User", role: u.role || "", verified: true, updatedAt: serverTimestamp() };
+  if (!apiConfigured()) profile.photo = u.photo || "";
+  return setDoc(doc(db, "profiles", u.id), profile, { merge: true }).catch(() => {});
+}));
 
 // React to a message with an emoji (null removes my reaction).
 export const reactToMessage = (cid, mid, uid, emoji) => updateDoc(doc(db, "conversations", cid, "messages", mid), { ["reactions." + uid]: emoji || deleteField() });
