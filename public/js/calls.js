@@ -205,7 +205,7 @@ function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
   }
   const tileKey = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } };
   localV.onclick = () => { if (!swapped) swapViews(true); }; localV.onkeydown = tileKey;
-  remoteV.onclick = () => { if (swapped) swapViews(false); }; remoteV.onkeydown = (e) => { if (swapped) tileKey(e); };
+  remoteV.onclick = () => { if (swapped) swapViews(false); else setRemoteFocus(!remoteFocus); }; remoteV.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (swapped) swapViews(false); else setRemoteFocus(!remoteFocus); } };
   el("clPipMin").onclick = () => swapViews(false);
   ov.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
@@ -255,7 +255,9 @@ function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
       checkVideo();
     }
   };
-  let connectTO = null, recoveryTO = null, restartBusy = false, appliedOfferSdp = isCaller ? "" : (offer?.sdp || ""), appliedAnswerSdp = "";
+  let connectTO = null, recoveryTO = null, restartBusy = false, appliedOfferSdp = isCaller ? "" : (offer?.sdp || ""), appliedAnswerSdp = "", remoteHandoffRestarted = "";
+  let mediaReadyResolve;
+  const mediaReady = new Promise((resolve) => { mediaReadyResolve = resolve; });
   const restartIce = async () => {
     if (!isCaller || ended || closing || restartBusy || !pc.remoteDescription) return false;
     restartBusy = true; say("Reconnecting…");
@@ -423,6 +425,24 @@ function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
     paintMute(locallyMuted);
     void patchCall(id, { [isCaller ? "mutedCaller" : "mutedCallee"]: locallyMuted });
   };
+  let handoffPending = false;
+  const switchDeviceButton = el("clSwitch");
+  switchDeviceButton.onclick = async () => {
+    if (handoffPending || ended) return;
+    switchDeviceButton.disabled = true;
+    switchDeviceButton.querySelector("em").textContent = "Waiting…";
+    const ok = await patchCall(id, {
+      handoffStatus: "requested", handoffByUid: me, handoffFromDeviceId: DEVICE_ID,
+      handoffFromRole: isCaller ? "caller" : "callee", handoffRequestedAt: Date.now()
+    });
+    if (!ok) {
+      switchDeviceButton.disabled = false;
+      switchDeviceButton.querySelector("em").textContent = "Switch device";
+      return;
+    }
+    handoffPending = true;
+    toast("Open Faxton on your other signed-in device and choose “Switch call here”.", { kind: "info", ms: 6500 });
+  };
   el("clCam").onclick = async () => {
     try {
       if (!cam) {
@@ -496,21 +516,29 @@ function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
   el("clRecB").onclick = async () => { if (!startedAt) return toast("You can record once the call is connected."); if (recorder) return stopRec(); if (await askRecord() && !ended && !recorder) startRec(); };
 
   // ---- ending ----
-  function end(status) {
+  function end(status, preserveCall = false) {
     if (closing) return; closing = true; ended = true; quiet(); playSound("callEnd"); waveStop?.(); clearTimeout(ringTO); clearTimeout(connectTO); clearTimeout(recoveryTO); clearInterval(timer); clearInterval(vidTimer); stopRec();
     const dur = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
-    patchCall(id, { status: startedAt ? "ended" : status, endedAt: Date.now(), duration: dur }); // in the background: the screen never waits for the network
+    if (!preserveCall) patchCall(id, { status: startedAt ? "ended" : status, endedAt: Date.now(), duration: dur });
     try { unsubs.forEach((f) => f()); [mic, cam, screen, sStream].forEach((s2) => { try { s2?.getTracks ? s2.getTracks().forEach((t) => t.stop()) : s2?.stop(); } catch {} }); remoteV.pause?.(); remoteV.srcObject = null; remoteAudio.pause?.(); remoteAudio.srcObject = null; sharedEl.pause?.(); sharedEl.srcObject = null; pc.close(); } catch {}
     if (canRouteAudio) nativeCallAudio.stopCallAudio?.().catch((e) => console.warn("[Faxton call] Could not restore phone audio routing.", e));
-    try { say(dur ? `Call ended · ${fmtDur(dur)}` : "Call ended"); ov.classList.add("ended"); $$(".cs-b,.cs-pb", ov).forEach((b) => { if (b.id !== "clEnd" && b.id !== "clEnd2") b.disabled = true; }); } catch {}
+    try { say(preserveCall ? "Moved to your other device" : (dur ? `Call ended · ${fmtDur(dur)}` : "Call ended")); ov.classList.add("ended"); $(".cs-b,.cs-pb", ov).forEach((b) => { if (b.id !== "clEnd" && b.id !== "clEnd2") b.disabled = true; }); } catch {}
     document.documentElement.classList.remove("dlx-lock"); active = null;
     setTimeout(() => ov.remove(), 1500);
-    if (dur >= 5) setTimeout(() => { try { import("./feedback.js").then((m) => m.rateCall({ callId: id, peer: name, seconds: dur })).catch(() => {}); } catch {} }, 1700); // ask for a rating once the call window has gone
+    if (!preserveCall && dur >= 5) setTimeout(() => { try { import("./feedback.js").then((m) => m.rateCall({ callId: id, peer: name, seconds: dur })).catch(() => {}); } catch {} }, 1700);
   }
   el("clEnd").onclick = () => { if (closing) { ov.remove(); document.documentElement.classList.remove("dlx-lock"); active = null; return; } end(isCaller && !startedAt ? "cancelled" : "ended"); };
 
   const onDoc = (c) => {
     if (!c || closing) return;
+    const acceptedOnOtherDevice = c.handoffStatus === "accepted" && c.handoffByUid === me
+      && c.handoffFromDeviceId === DEVICE_ID && c.handoffAcceptedByDeviceId && c.handoffAcceptedByDeviceId !== DEVICE_ID;
+    if (acceptedOnOtherDevice) { end("transferred", true); return; }
+    if (isCaller && c.handoffStatus === "accepted" && c.handoffFromRole === "callee"
+      && c.handoffByUid !== me && c.handoffAcceptedByDeviceId && c.handoffAcceptedByDeviceId !== remoteHandoffRestarted) {
+      remoteHandoffRestarted = c.handoffAcceptedByDeviceId;
+      void restartIce();
+    }
     const theirs = isCaller ? c.recCallee : c.recCaller; if (theirs && !theirRec) toast("The other person started recording this call."); theirRec = !!theirs; showRec(!!(c.recCaller || c.recCallee));
     const peerMuted = isCaller ? c.mutedCallee === true : c.mutedCaller === true;
     el("clPeerMute").hidden = !peerMuted;
@@ -538,10 +566,19 @@ function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
         try {
           await pc.setRemoteDescription(c.offer);
           appliedOfferSdp = c.offer.sdp;
+          sharedMid = sharedMidOf(c.offer.sdp) || sharedMid;
           await flush();
+          if (handoffAwaitOffer) {
+            const hasMedia = await mediaReady;
+            if (!hasMedia) throw new Error("This device could not access its microphone.");
+            pc.getTransceivers().forEach((t) => { try { t.direction = "sendrecv"; } catch {} });
+            vtx = pc.getTransceivers().find((t) => t.receiver.track.kind === "video") || vtx;
+            atx = pc.getTransceivers().find((t) => t.mid && t.mid === sharedMid) || atx;
+            if (kind === "video" && !cam && vtx) { try { await useCamera(); } catch (e) { toast(camMsg(e)); } }
+          }
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          await patchCall(id, { answer: { type: answer.type, sdp: answer.sdp } });
+          await patchCall(id, { answer: { type: answer.type, sdp: answer.sdp }, ...(handoffAwaitOffer ? { [videoSourceKey]: cam?.enabled ? "camera" : "off", calleeDeviceId: DEVICE_ID } : {}) });
           say("Reconnecting…");
         } catch (e) { signalError("ICE restart offer", e); end("ended"); }
         finally { restartBusy = false; }
@@ -554,14 +591,18 @@ function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
     try {
       unsubs.push(watchCall(id, onDoc)); // from the very start, so an ended call can never be missed
       await media();
+      mediaReadyResolve(true);
       await startNativeAudio();
       pc.onicecandidate = (e) => { if (e.candidate) addIce(id, me, e.candidate.toJSON()); };
       unsubs.push(watchIce(id, (d) => { if (d.from !== me) addCand(JSON.parse(d.c)); }));
       if (isCaller) {
         // The call document already exists (created by startCall); attach our offer to it.
         if (kind === "video") { try { await useCamera(); } catch (e) { toast(camMsg(e)); } }
-        const o = await pc.createOffer(); await pc.setLocalDescription(o); sharedMid = atx?.mid || sharedMidOf(o.sdp); await patchCall(id, { offer: { type: o.type, sdp: o.sdp }, [videoSourceKey]: cam?.enabled ? "camera" : "off" });
+        const o = await pc.createOffer(); await pc.setLocalDescription(o); sharedMid = atx?.mid || sharedMidOf(o.sdp); await patchCall(id, { offer: { type: o.type, sdp: o.sdp }, callerDeviceId: DEVICE_ID, [videoSourceKey]: cam?.enabled ? "camera" : "off" });
         ringTO = setTimeout(() => { if (!startedAt) { patchCall(id, { status: "missed" }); toast("No answer."); end("missed"); } }, 45000);
+      } else if (handoffAwaitOffer) {
+        say("Switching to this device…");
+        armConnect();
       } else {
         const cur = await getDoc(doc(db, "calls", id)); if (!cur.exists() || cur.data().status !== "ringing") { toast("That call has ended."); return end("ended"); }
         sharedMid = sharedMidOf(offer.sdp);
@@ -570,10 +611,10 @@ function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
         atx = pc.getTransceivers().find((t) => t.mid && t.mid === sharedMid) || null;
         if (kind === "video") { try { await useCamera(); } catch (e) { toast(camMsg(e)); } }
         const a = await pc.createAnswer(); await pc.setLocalDescription(a);
-        await patchCall(id, { answer: { type: a.type, sdp: a.sdp }, status: "active", answeredAt: Date.now(), calleeUid: me, members: arrayUnion(me), [videoSourceKey]: cam?.enabled ? "camera" : "off" });
+        await patchCall(id, { answer: { type: a.type, sdp: a.sdp }, status: "active", answeredAt: Date.now(), calleeUid: me, calleeDeviceId: DEVICE_ID, members: arrayUnion(me), [videoSourceKey]: cam?.enabled ? "camera" : "off" });
         armConnect();
       }
-    } catch (e) { toast(e.message || "The call couldn’t start."); end("cancelled"); }
+    } catch (e) { mediaReadyResolve(false); toast(e.message || "The call couldn’t start."); end("cancelled"); }
   })();
   return S;
 }
@@ -592,7 +633,7 @@ export async function startCall(ctx, { convId, to, toName, toPhoto = "", kind = 
   audio(); await ensureIce(); // the call button counts as a tap, so the ringing sound may play
   try {
     const peerPic = smallPhoto(toPhoto), myPic = smallPhoto(ctx.S.profile?.photo);
-    const ref = await addDoc(collection(db, "calls"), { convId: convId || "", title, kind, status: "ringing", callerUid: u.uid, callerName: u.displayName || ctx.S.profile?.name || u.email, callerPhoto: myPic, calleePhoto: peerPic, callerRole: ROLE[ctx.S.isOwner ? "owner" : ctx.S.profile?.role || "renter"] || "Tenant", image, area, calleeUid: to, calleeName: toName || "Faxton team", members: to === "staff" ? [u.uid] : [u.uid, to], createdAt: serverTimestamp() });
+    const ref = await addDoc(collection(db, "calls"), { convId: convId || "", title, kind, status: "ringing", callerUid: u.uid, callerDeviceId: DEVICE_ID, callerName: u.displayName || ctx.S.profile?.name || u.email, callerPhoto: myPic, calleePhoto: peerPic, callerRole: ROLE[ctx.S.isOwner ? "owner" : ctx.S.profile?.role || "renter"] || "Tenant", image, area, calleeUid: to, calleeName: toName || "Faxton team", members: to === "staff" ? [u.uid] : [u.uid, to], createdAt: serverTimestamp() });
     run({ id: ref.id, me: u.uid, role: "caller", kind, other: { uid: to, name: toName || "Faxton team", photo: toPhoto } });
   } catch (e) { toast(/permission/i.test(String(e?.code || e)) ? "You can’t place calls from this account." : "The call couldn’t be placed."); }
 }
@@ -633,16 +674,60 @@ export function watchIncoming(ctx, staff) {
   ensureIce();
   // Browsers keep sounds muted until the person has tapped something once; unlock them early so a call can ring.
   const unlock = () => { audio(); }; ["pointerdown", "keydown", "touchend"].forEach((ev) => document.addEventListener(ev, unlock, { once: true, passive: true }));
-  const u = ctx.user || ctx.S.user, seen = new Set(), live = new Map(); let box = null, curId = null;
+  const u = ctx.user || ctx.S.user, seen = new Set(), live = new Map(), dismissedHandoffs = new Set(); let box = null, curId = null, handoffBox = null, handoffId = null;
+  const closeHandoff = () => { handoffBox?.remove(); handoffBox = null; handoffId = null; };
+  const presentHandoff = (c) => {
+    if (dismissedHandoffs.has(c.id) || handoffId === c.id || active || c.handoffFromDeviceId === DEVICE_ID) return;
+    closeHandoff();
+    const peerName = c.callerUid === u.uid ? (c.calleeName || "Faxton") : (c.callerName || "Someone");
+    handoffId = c.id;
+    handoffBox = document.createElement("div");
+    handoffBox.className = "cl-handoff-invite";
+    handoffBox.setAttribute("role", "dialog");
+    handoffBox.setAttribute("aria-label", "Switch an active call to this device");
+    handoffBox.innerHTML = `<div class="cl-handoff-head"><span class="cl-handoff-icon">${icon("monitor", 22)}</span><div><b>Continue call on this device?</b><small>You're signed in to Faxton on another device.</small></div><button type="button" class="cl-handoff-x" aria-label="Dismiss">${icon("x", 18)}</button></div><p>Move your call with <b>${esc(peerName)}</b> here. The other device will disconnect once this device reconnects.</p><div class="cl-handoff-actions"><button type="button" class="cl-handoff-later">Not now</button><button type="button" class="cl-handoff-accept">Switch call here</button></div>`;
+    document.body.append(handoffBox);
+    const dismiss = () => { dismissedHandoffs.add(c.id); closeHandoff(); };
+    $(".cl-handoff-x", handoffBox).onclick = dismiss;
+    $(".cl-handoff-later", handoffBox).onclick = dismiss;
+    $(".cl-handoff-accept", handoffBox).onclick = async (e) => {
+      const button = e.currentTarget; if (button.disabled || active) return;
+      button.disabled = true; button.textContent = "Connecting…";
+      try {
+        const fresh = await getDoc(doc(db, "calls", c.id));
+        if (!fresh.exists()) throw new Error("That call is no longer available.");
+        const current = { ...fresh.data(), id: c.id };
+        if (current.status !== "active" || current.handoffStatus !== "requested" || current.handoffByUid !== u.uid || current.handoffFromDeviceId === DEVICE_ID) throw new Error("The switch request is no longer active.");
+        await updateDoc(doc(db, "calls", c.id), {
+          handoffStatus: "accepted",
+          handoffAcceptedByUid: u.uid,
+          handoffAcceptedByDeviceId: DEVICE_ID,
+          handoffAcceptedAt: Date.now(),
+          ...(current.callerUid === u.uid ? { answer: null } : {})
+        });
+        closeHandoff();
+        await ensureIce();
+        const role = current.callerUid === u.uid ? "caller" : "callee";
+        run({ id: c.id, me: u.uid, role, kind: current.kind, other: peerOf(current, u.uid), offer: current.offer, handoffAwaitOffer: role === "callee" });
+      } catch (error) {
+        button.disabled = false; button.textContent = "Switch call here";
+        toast(error?.message || "Could not switch this call to this device.");
+      }
+    };
+  };
   if (!swHooked && navigator.serviceWorker) { swHooked = true; navigator.serviceWorker.addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "call-accept") answerById(ctx, d.id, true); else if (d.type === "call-decline") answerById(ctx, d.id, false); }); }
   const close = () => { ringOff(); box?.remove(); box = null; if (curId) closeSystem(curId); curId = null; };
   const handle = (docs) => docs.forEach((c) => {
     const fresh = c.createdAt?.seconds ? Date.now() / 1000 - c.createdAt.seconds < 60 : true;
-    if (c.status === "ringing" && c.offer && fresh && !seen.has(c.id) && !active && c.callerUid !== u.uid) {
+    const mayRingThisAccount = c.calleeUid === u.uid || (staff && c.calleeUid === "staff");
+    if (c.status === "ringing" && mayRingThisAccount && c.offer && fresh && !seen.has(c.id) && !active && c.callerUid !== u.uid) {
       seen.add(c.id);
       // People you have blocked can't ring you: the call is declined without a sound.
       getDoc(doc(db, "blocks", `${u.uid}_${c.callerUid}`)).then((b) => (b.exists() ? patchCall(c.id, { status: "declined", endedAt: Date.now() }) : present(c))).catch(() => present(c));
     }
+    if (c.status === "active" && c.handoffStatus === "requested" && c.handoffByUid === u.uid
+      && c.handoffFromDeviceId && c.handoffFromDeviceId !== DEVICE_ID && c.members?.includes(u.uid)) presentHandoff(c);
+    else if (handoffId === c.id && (c.status !== "active" || c.handoffStatus !== "requested")) closeHandoff();
     if (live.has(c.id)) { live.set(c.id, c); if (c.status !== "ringing") { live.delete(c.id); if (curId === c.id) close(); else closeSystem(c.id); } }
   });
   const present = (c) => {
@@ -671,9 +756,9 @@ export function watchIncoming(ctx, staff) {
     }
   };
   // Listen by membership: that is the query the database rules can prove is allowed.
-  const unsubs = [onSnapshot(query(collection(db, "calls"), where("members", "array-contains", u.uid)), (s) => handle(s.docs.map((d) => ({ ...d.data(), id: d.id })).filter((c) => c.calleeUid === u.uid)), (e) => signalError("incoming call listener", e))];
+  const unsubs = [onSnapshot(query(collection(db, "calls"), where("members", "array-contains", u.uid)), (s) => handle(s.docs.map((d) => ({ ...d.data(), id: d.id })), (e) => signalError("incoming call listener", e))];
   if (staff) unsubs.push(onSnapshot(query(collection(db, "calls"), where("calleeUid", "==", "staff")), (s) => handle(s.docs.map((d) => ({ ...d.data(), id: d.id }))), (e) => signalError("staff incoming call listener", e)));
-  return () => { unsubs.forEach((f) => f()); close(); };
+  return () => { unsubs.forEach((f) => f()); close(); closeHandoff(); };
 }
 
 // ---------- call logs (the Calls tab in Messages) ----------
