@@ -667,7 +667,7 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastAt']) || request.resource.data.lastAt == request.time)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastBy']) || request.resource.data.lastBy == 'u')
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unread']) || request.resource.data.unread is bool)
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffUnread']) || request.resource.data.staffUnread is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffUnread']) || request.resource.data.staffUnread == true)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['typing']) || request.resource.data.get('typing', null) == null
             || (request.resource.data.typing is map && request.resource.data.typing.keys().hasOnly(['uid', 'at', 'type'])
               && request.resource.data.typing.uid == request.auth.uid && request.resource.data.typing.at is int
