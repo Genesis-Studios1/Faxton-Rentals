@@ -383,13 +383,13 @@ async function rejectIfBanned(u, legacyProfile) {
 }
 // Copy the legacy, rules-protected account choice into the backend after Firebase email verification.
 const backendOnboardingSyncs = new Map();
-async function syncBackendOnboarding(u) {
+async function syncBackendOnboarding(u, ownerLookup = getOwnerUid().catch(() => null)) {
   if (!apiConfigured() || !u?.emailVerified) return;
   if (backendOnboardingSyncs.has(u.uid)) return backendOnboardingSyncs.get(u.uid);
   const pending = (async () => {
   const [snapshot, ownerUid] = await Promise.all([
     getDoc(doc(db, "users", u.uid)),
-    getOwnerUid().catch(() => null)
+    ownerLookup
   ]);
   const legacy = snapshot.exists() ? snapshot.data() : {};
   // The config/owner claim is authoritative even if an older users/{uid}.role
@@ -698,8 +698,8 @@ async function refreshAuthState(u) {
   if (u) {
     // Reconcile the backend in the background. Firebase profile/ownership reads
     // determine the initial UI and should not wait for a separate API round-trip.
-    syncBackendOnboarding(u).catch((error) => console.warn("Backend onboarding sync is pending.", error?.message || ""));
     const ownerLookup = getOwnerUid().catch(() => null);
+    syncBackendOnboarding(u, ownerLookup).catch((error) => console.warn("Backend onboarding sync is pending.", error?.message || ""));
     S.profile = await getDoc(doc(db, "users", u.uid)).then((snapshot) => snapshot.exists() ? snapshot.data() : null).catch(() => null);
     S.ownerUid = null;
     if (S.profile?.banned) { S.bannedNote = true; S.unsubProfile?.(); S.unsubProfile = null; try { await signOut(auth); } catch {} return refreshAuthState(null); }
