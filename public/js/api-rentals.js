@@ -37,6 +37,11 @@ export async function listBackendApplications({ owner = false, status, limit = 1
   const result = await apiGet(`/v1/${owner ? "owner" : "me"}/applications?${q}`);
   return rows(result, "rental application");
 }
+export async function listBackendAdminRentalOffers({ signal } = {}) {
+  const data = await apiGet("/v1/admin/rental-offers", { signal });
+  return rows(data, "admin rental offer");
+}
+
 export async function withdrawBackendApplication(applicationId) {
   if (!idOk(applicationId)) throw new TypeError("Invalid application identifier.");
   return apiPost(`/v1/applications/${encodeURIComponent(applicationId)}/withdraw`, {});

@@ -2,6 +2,8 @@ import { auth } from "./firebase.js";
 import { updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { $, $$, esc, naira, short, icon, initials, toast, modal, friendlyErr, BUILD, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
+import { apiConfigured } from "./api-client.js";
+import { listBackendPushDevices, removeBackendPushDevice } from "./api-devices.js";
 
 import * as AV from "./authviews.js";
 import { locFields, mountLoc, legacyLoc, resFields } from "./loc.js";
@@ -533,8 +535,8 @@ async function messages(ctx, cid) {
 }
 
 // ---------- settings ----------
-const SET_NAV = [["profile", "user", "Profile"], ["account", "shield", "Account and security"], ["notifications", "bell", "Notifications"], ["privacy", "lock", "Privacy"], ["appearance", "monitor", "Appearance"], ["help", "help", "Help and app"]];
-const SET_TITLE = { profile: ["Profile", "Your details, photo and what you’re looking for."], account: ["Account and security", "How you sign in, and keeping your account safe."], notifications: ["Notifications", "Choose which alerts you see in the app."], appearance: ["Appearance", "Pick how Faxton Rentals looks on this device."], privacy: ["Privacy", "Decide what agents can see, and ask for your data."], help: ["Help and app", "Answers, the quick tour and app updates."] };
+const SET_NAV = [["profile", "user", "Profile"], ["account", "shield", "Account and security"], ["devices", "device", "Devices"], ["notifications", "bell", "Notifications"], ["privacy", "lock", "Privacy"], ["appearance", "monitor", "Appearance"], ["help", "help", "Help and app"]];
+const SET_TITLE = { profile: ["Profile", "Your details, photo and what you’re looking for."], account: ["Account and security", "How you sign in, and keeping your account safe."], devices: ["Devices", "Review devices registered with Faxton Rentals."], notifications: ["Notifications", "Choose which alerts you see in the app."], appearance: ["Appearance", "Pick how Faxton Rentals looks on this device."], privacy: ["Privacy", "Decide what agents can see, and ask for your data."], help: ["Help and app", "Answers, the quick tour and app updates."] };
 const BUD = [["", "No preference"], ["0-2000000", "Up to ₦2,000,000"], ["2000000-4000000", "₦2,000,000 to ₦4,000,000"], ["4000000-6000000", "₦4,000,000 to ₦6,000,000"], ["6000000-0", "₦6,000,000 and above"]];
 const NOTIFY = [["messages", "mail", "New messages", "When an agent or owner replies to you."], ["viewings", "cal", "Viewing updates", "Confirmations, changes and reminders for your viewings."], ["applications", "doc", "Application updates", "When the status of an application changes."], ["payments", "wallet", "Payment updates", "When a payment you sent is confirmed or needs attention."], ["offers", "tag", "Offers", "Replies and counter-offers on your rent offers."]];
 const PRIVACY = [["sharePhone", "phone", "Share my phone number", "Let agents I message see my phone number."], ["sharePrefs", "sliders3", "Share my rental preferences", "Help agents suggest homes that suit you."], ["showOnline", "eye", "Show when I’m online", "People you message can see when you’re online and your last seen time, and get a delivery tick when your app receives a message. Turn it off and they only see a read tick once you open the chat."]];
@@ -584,6 +586,10 @@ async function settings(ctx, section) {
       ${dataCard()}
       ${(() => { const d = ctx.S.profile?.deletion; return d?.status === "pending" ? card("Account deletion requested", "", `<p class="rf-muted" style="margin:0 0 12px">You asked to delete your account on ${new Date(d.requestedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Our team reviews every request, which takes about a day. Nothing is deleted until then, and you can cancel now.</p><div class="rf-actions" style="margin-top:0"><button class="btn" id="cancelDel">Cancel deletion</button></div>`, "rf-danger") : d?.status === "approved" ? card("Account scheduled for deletion", "", `<p class="rf-muted" style="margin:0">Your request was approved. Your account will be removed the next time it’s opened after the one-day review period ends.</p>`, "rf-danger") : card("Delete account", "Remove your account and its data.", `<p class="rf-muted" style="margin:0 0 12px">Our team reviews every request, which takes about a day, and you can cancel before it’s approved. Some records, like payment confirmations, may be kept where the law requires.</p><div class="rf-actions" style="margin-top:0"><button class="btn red-o" id="delAcct">${icon("trash", 17)} Delete my account</button></div>`, "rf-danger"); })()}
       ${ctx.S.isAdmin ? card("Admin console", "Manage listings, users, applications and viewings.", `<div class="rf-actions" style="margin-top:0"><a class="btn" href="#/admin">Open admin console</a></div>`) : ""}</div>`;
+  else if (section === "devices") body = `<div class="rf-col">
+    ${card("Faxton devices", "Devices that have registered for Faxton push notifications. This is not a complete list of devices signed in to your Google account.", `<div id="faxtonDeviceRows" aria-live="polite"><p class="rf-muted">Loading your devices…</p></div>`) }
+    ${google ? card("Google account devices", "Faxton cannot read your full Google device inventory or the IP addresses and location data held by Google. Review recent Google sign-ins and remove devices you no longer recognise.", `<div class="rf-actions" style="margin-top:0"><a class="btn primary" href="https://myaccount.google.com/device-activity" target="_blank" rel="noopener noreferrer">Manage Google devices ${icon("ext", 16)}</a><a class="btn" href="https://myaccount.google.com/security-checkup" target="_blank" rel="noopener noreferrer">Security checkup ${icon("ext", 16)}</a></div>`) : card("Google account devices", "This account is not currently signed in with Google.", `<p class="rf-muted">Review device activity directly in your Google Account settings.</p>`) }
+  </div>`;
   else if (section === "notifications") body = `<div class="rf-col">${ntCard}${card("Sounds", "A short, soft sound for new messages and calls ending.", `<div class="rf-sw first"><span class="rf-sw-ic">${icon("bell", 20, 1.7)}</span><div><b>Notification sounds</b><p>Play a sound when something new arrives while the app is open.</p></div><button type="button" class="switch ${soundsOn() ? "on" : ""}" role="switch" aria-checked="${soundsOn()}" id="sndSw" aria-label="Notification sounds"><i></i></button></div>`)}<p class="rf-meta">Saved to your account as you switch them. Important account and security messages are always sent.</p></div>`;
   else if (section === "appearance") body = `<div class="rf-col">${apCard}</div>`;
   else if (section === "privacy") body = `<div class="rf-col">${card("What agents can see", "Your contact details are only shared when you choose.", PRIVACY.map(([k, ic, t, d], i) => swRow("privacy", k, ic, t, d, privacy[k]).replace('class="rf-sw"', i ? 'class="rf-sw"' : 'class="rf-sw first"')).join(""))}
@@ -599,6 +605,32 @@ async function settings(ctx, section) {
       if (ctx.S.isAdmin && section === "profile") import("./dash.js").then((m) => m.mountRelayCard($("#relayHost"), ctx)).catch(() => {});
       const save = async (patch, msg = "Saved.") => { try { const saved = await st.saveProfile(u.uid, patch); ctx.S.profile = { ...(ctx.S.profile || {}), ...(saved || patch) }; toast(msg); return saved; } catch (x) { toast(fxErr(x)); throw x; } };
       const lk = $("#lockCard"); if (lk) import("./applock.js").then((LOCK) => LOCK.mountCard(lk, ctx.S.user, ctx.logout)).catch(() => {});
+      const deviceHost = $("#faxtonDeviceRows");
+      if (deviceHost) {
+        const loadDevices = async () => {
+          if (!apiConfigured()) { deviceHost.innerHTML = `<p class="rf-muted">Faxton device records are unavailable on this build because the backend is not connected.</p>`; return; }
+          deviceHost.innerHTML = `<p class="rf-muted">Loading your devices…</p>`;
+          try {
+            const devices = await listBackendPushDevices();
+            deviceHost.innerHTML = devices.length ? `<p class="rf-meta">${devices.length} registered Faxton device${devices.length === 1 ? "" : "s"}</p><div class="rf-col">${devices.map((device) => {
+              const platform = ({ web: "Web browser", android: "Android", ios: "iPhone or iPad" })[device.platform] || "Device";
+              const last = device.last_seen_at || device.lastSeenAt || device.created_at || device.createdAt;
+              const when = last ? new Date(last).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }) : "Activity time unavailable";
+              return `<div class="rf-card" data-device-id="${esc(device.id)}" style="padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:12px;min-width:0"><span class="rf-set-ic">${icon("device", 20)}</span><div><b>${esc(platform)}</b><p class="rf-muted" style="margin:3px 0 0">Last active ${esc(when)}${device.app_version ? ` · ${esc(device.app_version)}` : ""}</p></div></div><button type="button" class="btn ghost" data-device-remove>Remove</button></div>`;
+            }).join("")}</div>` : `<p class="rf-muted">No devices have registered for Faxton push notifications yet. Devices are listed here after notifications are enabled.</p>`;
+          } catch (error) { deviceHost.innerHTML = `<p class="rf-err">${esc(error?.message || "Could not load your devices. Please try again.")}</p><button class="btn" type="button" id="retryFaxtonDevices">Try again</button>`; }
+        };
+        deviceHost.addEventListener("click", async (event) => {
+          const button = event.target.closest("[data-device-remove]");
+          if (!button) { if (event.target.closest("#retryFaxtonDevices")) loadDevices(); return; }
+          const deviceCard = button.closest("[data-device-id]");
+          if (!deviceCard || !window.confirm("Remove this device from Faxton push notifications?")) return;
+          button.disabled = true;
+          try { await removeBackendPushDevice(deviceCard.dataset.deviceId); toast("Device removed."); await loadDevices(); }
+          catch (error) { toast(error?.message || "Could not remove this device.", { tone: "bad" }); button.disabled = false; }
+        });
+        loadDevices();
+      }
       const del = $("#delAcct"); if (del) del.onclick = () => { const m = modal(`<div class="rf-dlg"><h2>Delete your account?</h2><p class="rf-dlg-p">Our team reviews deletion requests, which takes about a day. Your saved homes, messages and details are removed once it’s approved. You can cancel before then.</p><label class="rf-fl">Type <b>DELETE</b> to confirm<input id="dc" autocomplete="off"></label><div class="rf-dlg-act"><button class="btn" id="dcNo">Keep my account</button><button class="btn red" id="dcYes" disabled>Request deletion</button></div></div>`);
         $("#dc", m.el).oninput = (e) => ($("#dcYes", m.el).disabled = e.target.value.trim() !== "DELETE"); $("#dcNo", m.el).onclick = () => m.close();
         $("#dcYes", m.el).onclick = async () => { try { const d = { status: "pending", requestedAt: Date.now() }; await st.setDeletion(u.uid, d); ctx.S.profile = { ...(ctx.S.profile || {}), deletion: d }; m.close(); toast("Request sent. We’ll review it within about a day."); ctx.render(); } catch (x) { toast(fxErr(x)); } }; };

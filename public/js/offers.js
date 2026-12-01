@@ -8,6 +8,7 @@ import { moveIn } from "./area.js";
 import { apiConfigured } from "./api-client.js";
 import * as st from "./store.js";
 import { toBackendOfferThread } from "./api-rental-mapper.js";
+import { listBackendAdminRentalOffers } from "./api-rentals.js";
 
 const FINAL = ["Accepted", "Declined", "Withdrawn", "Expired"];
 export const isOpen = (o) => !FINAL.includes(o.status);
@@ -166,15 +167,44 @@ async function backendOffersPage(ctx, rentalsNav) {
       if (busy) return; busy = true;
       host.innerHTML = '<div class="rf-card">Loading offers…</div>';
       try {
-        const applications = manager ? await st.ownerApplications(ctx.S.user) : await st.myApplications(ctx.S.user);
-        const threads = await Promise.all(applications.map(async (application) => {
-          const offers = await st.listRentalOffers(application.id).catch(() => []);
-          if (!offers.length) return null;
-          const listing = application.l || await st.getListing(application.listingId).catch(() => null) || {};
-          const profile = manager ? await st.getPublic(application.uid).catch(() => null) : null;
-          return toBackendOfferThread(application, offers, listing, profile || {}, me);
-        }));
-        rows = threads.filter(Boolean).sort((a,b) => Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt));
+        if (isAdmin) {
+          const offers = await listBackendAdminRentalOffers();
+          const groups = new Map();
+          for (const offer of offers) {
+            let group = groups.get(offer.applicationId);
+            if (!group) {
+              const area = [offer.propertyCity, offer.propertyState].filter(Boolean).join(", ");
+              const listing = {
+                id: offer.propertyId, title: offer.propertyTitle || "Rental property",
+                price: Number(offer.propertyPriceAmount) || 0, pricePeriod: offer.propertyPricePeriod || "yearly",
+                currency: offer.currency || "NGN", area, city: offer.propertyCity || "",
+                state: offer.propertyState || "", ownerUid: offer.ownerUserId || "",
+                agent: { name: offer.ownerName || "Listing manager" }, images: []
+              };
+              const application = {
+                id: offer.applicationId, uid: offer.applicantUserId,
+                applicantUserId: offer.applicantUserId, listingId: offer.propertyId,
+                title: offer.propertyTitle || "Rental property", name: offer.applicantName || "Renter",
+                area, rent: listing.price, image: "", createdAt: offer.submittedAt
+              };
+              group = { application, listing, profile: { name: offer.applicantName || "Renter" }, offers: [] };
+              groups.set(offer.applicationId, group);
+            }
+            group.offers.push(offer);
+          }
+          rows = [...groups.values()].map((group) => toBackendOfferThread(group.application, group.offers, group.listing, group.profile, "")).filter(Boolean);
+        } else {
+          const applications = await (manager ? st.ownerApplications(ctx.S.user) : st.myApplications(ctx.S.user));
+          const threads = await Promise.all(applications.map(async (application) => {
+            const offers = await st.listRentalOffers(application.id).catch(() => []);
+            if (!offers.length) return null;
+            const listing = application.l || await st.getListing(application.listingId).catch(() => null) || {};
+            const profile = manager ? await st.getPublic(application.uid).catch(() => null) : null;
+            return toBackendOfferThread(application, offers, listing, profile || {}, me);
+          }));
+          rows = threads.filter(Boolean);
+        }
+        rows.sort((a,b) => Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt));
         draw();
       } catch (error) {
         host.innerHTML = '<div class="rf-card">' + esc(friendlyErr(error)) + ' <button class="btn" type="button" id="ofRetry">Try again</button></div>';
