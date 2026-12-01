@@ -143,7 +143,8 @@ export async function saveProfile(uid, data) {
     if (data?.phone !== undefined || data?.phoneNumber !== undefined) changes.phoneNumber = data.phoneNumber ?? data.phone;
     if (data?.bio !== undefined) changes.bio = data.bio;
     if (data?.website !== undefined || data?.websiteUrl !== undefined) changes.websiteUrl = data.websiteUrl ?? data.website;
-    if (data?.serviceArea !== undefined || data?.area !== undefined || data?.location !== undefined) changes.serviceArea = data.serviceArea ?? data.location ?? data.area;
+    // Personal residence (location/area) is not a listing service area. Only send the explicit serviceArea field, which the backend restricts to landlord/agent/agency roles.
+    if (data?.serviceArea !== undefined) changes.serviceArea = data.serviceArea;
 
     let updated = null;
     if (Object.keys(changes).length) updated = await updateBackendProfile(changes);
