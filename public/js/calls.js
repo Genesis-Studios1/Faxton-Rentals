@@ -273,8 +273,8 @@ function run({ id, me, role, kind, other, offer }) {
       tick(); waveStop = () => { cancelAnimationFrame(raf); try { src.disconnect(); } catch {} };
     } catch { wave.classList.add("anim"); }
   };
-  const remoteUfrag = () => (/(?:^|\\r?\\n)a=ice-ufrag:([^\\r\\n]+)/.exec(pc.remoteDescription?.sdp || "") || [])[1] || "";
-  const candidateUfrag = (c) => c?.usernameFragment || (/(?:^|\\s)ufrag\\s+(\\S+)/.exec(c?.candidate || "") || [])[1] || "";
+  const remoteUfrag = () => (/(?:^|\r?\n)a=ice-ufrag:([^\r\n]+)/.exec(pc.remoteDescription?.sdp || "") || [])[1] || "";
+  const candidateUfrag = (c) => c?.usernameFragment || (/(?:^|\s)ufrag\s+(\S+)/.exec(c?.candidate || "") || [])[1] || "";
   const addCand = async (c) => {
     try {
       if (!pc.remoteDescription) { pending.push(c); return; }
