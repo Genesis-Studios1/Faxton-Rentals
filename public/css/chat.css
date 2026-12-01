@@ -591,6 +591,11 @@ body:has(.cs-ov:not(.min)) #toast{bottom:auto;top:calc(60px + env(safe-area-inse
 .cs-ov .cs-b[aria-pressed=true] .cs-ic,.cs-ov .cs-b[aria-pressed=true] .cs-ic svg{color:#06251c}
 .cs-ov .cs-b[aria-pressed=true] .cs-ic svg:not([fill=none]){stroke:#06251c}
 .cs-ov #clRecB[aria-pressed=true] .cs-ic,.cs-ov #clRecB[aria-pressed=true] .cs-ic svg{color:#e11d48}
+
+/* Muted microphone is unmistakably red; other active toggles keep their normal styling. */
+.cs-ov #clMute[aria-pressed=true] .cs-ic,.cs-ov #clMute2[aria-pressed=true]{background:#dc2626!important;color:#fff!important;border-color:#f87171!important;box-shadow:0 0 22px rgba(220,38,38,.32)}
+.cs-ov #clMute[aria-pressed=true] .cs-ic svg,.cs-ov #clMute2[aria-pressed=true] svg{color:#fff!important;stroke:#fff!important}
+.cs-ov #clMute[aria-pressed=true] em{color:#fecaca}
 /* end of call: say so for a moment instead of vanishing */
 .cs-ov.ended .cs-dot{background:#ef4444;box-shadow:none;animation:none}
 .cs-ov.ended .cs-bar,.cs-ov.ended .cs-pill{opacity:.55;pointer-events:none}
