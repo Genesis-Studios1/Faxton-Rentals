@@ -179,7 +179,7 @@ async function backendOffersPage(ctx, rentalsNav) {
                 price: Number(offer.propertyPriceAmount) || 0, pricePeriod: offer.propertyPricePeriod || "yearly",
                 currency: offer.currency || "NGN", area, city: offer.propertyCity || "",
                 state: offer.propertyState || "", ownerUid: offer.ownerUserId || "",
-                agent: { name: "Listing manager" }, images: []
+                agent: { name: offer.ownerName || "Listing manager" }, images: []
               };
               const application = {
                 id: offer.applicationId, uid: offer.applicantUserId,
@@ -192,7 +192,7 @@ async function backendOffersPage(ctx, rentalsNav) {
             }
             group.offers.push(offer);
           }
-          rows = [...groups.values()].map((group) => toBackendOfferThread(group.application, group.offers, group.listing, group.profile, me)).filter(Boolean);
+          rows = [...groups.values()].map((group) => toBackendOfferThread(group.application, group.offers, group.listing, group.profile, "")).filter(Boolean);
         } else {
           const applications = await (manager ? st.ownerApplications(ctx.S.user) : st.myApplications(ctx.S.user));
           const threads = await Promise.all(applications.map(async (application) => {
