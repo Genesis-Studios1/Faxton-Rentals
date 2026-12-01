@@ -151,6 +151,7 @@ function card(o, me, isAdmin) {
 }
 
 async function backendOffersPage(ctx, rentalsNav) {
+  const AX = await import("./ax.js");
   const me = ctx.S.user.uid, isAdmin = ctx.S.isAdmin;
   const ownerRole = ["landlord", "agency", "agent", "business"].includes(ctx.S.role);
   const manager = isAdmin || ownerRole;
@@ -158,7 +159,7 @@ async function backendOffersPage(ctx, rentalsNav) {
     '<header class="rf-ph"><div><span class="rf-eyebrow">' + (manager ? "Rentals" : "My rentals") +
     '</span><h1 class="rf-h1">Rent offers</h1><p class="rf-sub">Offers and counter-offers linked to rental applications, with a complete negotiation history.</p></div></header>' +
     '<div class="rf-seg" id="ofTabs" role="tablist" style="margin-bottom:14px"></div><div id="ofList" class="of-list"><div class="rf-card">Loading offers…</div></div></div>';
-  return { title: "Rent offers", html, mount(root) {
+  return { title: "Rent offers", ...(manager ? AX.staffFlags(ctx) : {}), html, mount(root) {
     let rows = [], tab = "all", busy = false;
     const host = $("#ofList", root);
     const refresh = async () => {
