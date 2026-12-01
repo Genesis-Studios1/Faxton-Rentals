@@ -24,6 +24,18 @@ const bad = (e) => toast(fe(e), { tone: "bad" });
 const meName = (ctx) => ctx.S.profile?.name || ctx.S.user.displayName || ctx.S.user.email || "Admin";
 const DEF = { archived: false, changeNote: "", status: "pending" };
 const lines = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+const LISTING_FEATURE_OPTIONS = ["Balconies", "Storage rooms", "Study rooms", "Boys' quarters", "Staff quarters", "Dining rooms", "Laundry rooms", "Walk-in closets", "Pantries", "Elevators", "Security posts", "Water tanks", "Generator houses", "Terraces", "Gym rooms"];
+const moneyDigits = (value) => String(value ?? "").replace(/\D/g, "");
+const moneyValue = (value) => Number(moneyDigits(value)) || 0;
+function formatMoneyField(input) {
+  const start = input.selectionStart ?? input.value.length;
+  const before = moneyDigits(input.value.slice(0, start)).length;
+  const digits = moneyDigits(input.value);
+  input.value = digits ? Number(digits).toLocaleString("en-NG") : "";
+  let pos = 0, seen = 0;
+  while (pos < input.value.length && seen < before) { if (/\d/.test(input.value[pos])) seen++; pos++; }
+  input.setSelectionRange(pos, pos);
+}
 const naira = fmt.naira;
 
 // Write a change, keep the previous values in memory and offer Undo.
@@ -153,7 +165,7 @@ async function addListingDialog(ctx, ls, list) {
     ${locFields({ style: "ax", flow: true, ids: { country: "nlCountry", state: "nlState", lga: "nlLga" }, area: { id: "nlArea", name: "area", label: "Area / neighbourhood", ph: "e.g. Lekki Phase 1" }, cityId: "nlCity" })}
     <label class="ax-field full"><span>Full street address <small>Private — not shown publicly</small></span><input class="ax-input" name="streetAddress" maxlength="240" placeholder="House number, street name and estate"></label>
     <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px"><button type="button" class="ax-btn" id="nlLoc">${I("mapPin", 16)}<span>Set location on map</span></button><span class="ax-muted" id="nlLocT">Not set yet</span></div></div>
-    <label class="ax-field"><span>Yearly rent (₦)</span><input class="ax-input" name="price" type="number" min="0" inputmode="numeric" required></label>
+    <label class="ax-field"><span>Yearly rent (₦)</span><input class="ax-input" name="price" type="text" inputmode="numeric" autocomplete="off" data-money required placeholder="e.g. 2,500,000"></label>
     <label class="ax-field"><span>Property type</span><select class="ax-input" name="type"><option>Apartment</option><option>House</option><option>Duplex</option><option>Studio</option><option>Shortlet</option></select></label>
     <label class="ax-field"><span>House structure</span><select class="ax-input" name="buildingType" id="nlBuildingType"><option value="Bungalow">Bungalow</option><option value="Storey building">Storey building</option><option value="Other">Other</option></select></label>
     <div class="ax-field full" id="nlStoryFields" hidden><span>Building location</span><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
@@ -165,7 +177,7 @@ async function addListingDialog(ctx, ls, list) {
     ${apiConfigured() ? `<div class="ax-field full nl-owner-note"><span class="ax-lbl">Listing owner</span><p class="ax-muted">This admin-created listing will be assigned to your Faxton account. To list on behalf of another property owner, use an authorised agent account or ask the owner to submit it.</p></div>` : `<label class="ax-field full"><span>Listed by</span><select class="ax-input" name="agent">${agents.map((u) => `<option value="${esc(u.id)}" ${u.id === me ? "selected" : ""}>${esc(u.name || u.email)}${u.id === me ? " (me)" : ""} · ${esc(ROLE_LABEL[roleOf(ctx, u)] || "")}</option>`).join("") || `<option value="${esc(me)}">${esc(meName(ctx))} (me)</option>`}</select></label>` }
     <label class="ax-field full"><span>Description</span><textarea class="ax-input" name="desc" rows="3" maxlength="800"></textarea></label>
     <div class="ax-field full nl-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
-      <strong class="nl-section-title">${I("checkc", 17)}<span>Property features</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Enter how many of each feature the property has. You can add your own too.</small>
+      <strong class="nl-section-title">${I("checkc", 17)}<span>Property features</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Enter the quantity for each feature and choose from the available feature list.</small>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
         <label><span class="ax-lbl">Kitchens</span><input class="ax-input" name="kitchens" type="number" min="0" max="99" value="1"></label>
         <label><span class="ax-lbl">Parlours / living rooms</span><input class="ax-input" name="parlours" type="number" min="0" max="99" value="1"></label>
@@ -194,6 +206,7 @@ async function addListingDialog(ctx, ls, list) {
     if (pin) { where = pin; $("#nlLocT", d.el).textContent = "Saved (" + pin.lat.toFixed(4) + ", " + pin.lng.toFixed(4) + ")"; }
   });
   const form = $("#nl", d.el), structure = $("#nlBuildingType", d.el), storyFields = $("#nlStoryFields", d.el);
+  const rentInput = $("[data-money]", form); rentInput.addEventListener("input", () => formatMoneyField(rentInput));
   const syncStructure = () => { storyFields.hidden = structure.value !== "Storey building"; };
   structure.addEventListener("change", syncStructure); syncStructure();
   $("#nlAddFeature", d.el).addEventListener("click", () => {
@@ -201,7 +214,7 @@ async function addListingDialog(ctx, ls, list) {
     if (wrap.children.length >= 20) return toast("You can add up to 20 custom features.", { tone: "bad" });
     const row = document.createElement("div"); row.className = "nl-feature-row";
     row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:8px;align-items:end";
-    row.innerHTML = `<label><span class="ax-lbl">Feature name</span><input class="ax-input" maxlength="40" data-feature-name placeholder="e.g. Balconies"></label><label><span class="ax-lbl">Quantity</span><input class="ax-input" data-feature-count type="number" min="1" max="99" value="1"></label><button type="button" class="ax-btn" data-remove-feature aria-label="Remove feature">Remove</button>`;
+    row.innerHTML = `<label><span class="ax-lbl">Feature</span><select class="ax-input" data-feature-name required><option value="">Choose a feature</option>${LISTING_FEATURE_OPTIONS.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join("")}</select></label><label><span class="ax-lbl">Quantity</span><input class="ax-input" data-feature-count type="number" min="1" max="99" value="1"></label><button type="button" class="ax-btn" data-remove-feature aria-label="Remove feature">Remove</button>`;
     wrap.append(row);
   });
   $("#nlCustomFeatures", d.el).addEventListener("click", (e) => { if (e.target.closest("[data-remove-feature]")) e.target.closest(".nl-feature-row").remove(); });
@@ -211,7 +224,8 @@ async function addListingDialog(ctx, ls, list) {
     err.textContent = ""; const im = lines(f.im), vd = lines(f.vd), P = listingLoc(L, f.area);
     if (!f.title?.trim()) return (err.textContent = "Add a title.");
     { const m = listingLocError(L, f.area); if (m) return (err.textContent = m); }
-    if (!(+f.price > 0)) return (err.textContent = "Enter the yearly rent in naira.");
+    const priceAmount = moneyValue(f.price);
+    if (!(priceAmount > 0)) return (err.textContent = "Enter the yearly rent in naira.");
     if (!photoFiles.length) return (err.textContent = "Upload at least one property photo.");
     if (im.some((u) => !/^https:\/\//.test(u)) || vd.some((u) => !/^https:\/\//.test(u))) return (err.textContent = "Photo and video links must start with https://");
     const invalid = validateListingMedia(photoFiles, videoFiles, im.length, vd.length);
@@ -242,7 +256,7 @@ async function addListingDialog(ctx, ls, list) {
             title: f.title.trim(), description: f.desc.trim(), ...P,
             addressLine: String(f.streetAddress).trim(), latitude: where?.lat ?? null, longitude: where?.lng ?? null,
             propertyType, propertySubtype: f.type, listingMode: f.type === "Shortlet" ? "shortlet" : "long_term",
-            priceAmount: +f.price, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
+            priceAmount, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
             buildingType: f.buildingType, parking: +f.parking || 0, amenities: [], features
           });
           backendPropertyId = property.id;
@@ -270,7 +284,7 @@ async function addListingDialog(ctx, ls, list) {
       }
       if (photoFiles.length || videoFiles.length) throw new Error("Direct uploads require the Faxton backend to be configured. Please try again later.");
       const images = im, videos = vd;
-      const doc = { id, title: f.title.trim(), ...P, price: +f.price, beds: Math.max(0, +f.beds || 0), baths: Math.max(0, +f.baths || 0), sqm: 0, type: f.type, buildingType: f.buildingType, ...(f.buildingType === "Storey building" ? { floorNumber: +f.floorNumber, ...(f.roomNumber.trim() ? { roomNumber: f.roomNumber.trim() } : {}) } : {}), desc: f.desc.trim(), status: "active", service: 0, deposit: 0, lat: where?.lat ?? null, lng: where?.lng ?? null, images, thumb: images[0] || "", videos, mediaItems: [], features, amenities: features.map((x) => x.name), parking: +f.parking || 0, ...(self ? {} : { ownerUid: u.id }), agent: { id: self ? me : u.id, name, avatar: photo, photo } };
+      const doc = { id, title: f.title.trim(), ...P, price: priceAmount, beds: Math.max(0, +f.beds || 0), baths: Math.max(0, +f.baths || 0), sqm: 0, type: f.type, buildingType: f.buildingType, ...(f.buildingType === "Storey building" ? { floorNumber: +f.floorNumber, ...(f.roomNumber.trim() ? { roomNumber: f.roomNumber.trim() } : {}) } : {}), desc: f.desc.trim(), status: "active", service: 0, deposit: 0, lat: where?.lat ?? null, lng: where?.lng ?? null, images, thumb: images[0] || "", videos, mediaItems: [], features, amenities: features.map((x) => x.name), parking: +f.parking || 0, ...(self ? {} : { ownerUid: u.id }), agent: { id: self ? me : u.id, name, avatar: photo, photo } };
       await st.createListing(doc);
       ls.unshift({ ...doc, createdAt: { seconds: Math.floor(Date.now() / 1000) } }); changed(); list.repaint(); d.close(); toast("Listing created.");
     } catch (x) {
