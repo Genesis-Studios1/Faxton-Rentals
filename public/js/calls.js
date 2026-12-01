@@ -159,6 +159,7 @@ function run({ id, me, role, kind, other, offer }) {
     ov.classList.toggle("has-video", on);
   };
   const checkVideo = () => {
+    if (remoteVideoSource !== "off" && remoteV.srcObject !== remoteVideoStream) remoteV.srcObject = remoteVideoStream;
     const t = remoteVideoStream.getVideoTracks().find((track) => track.readyState === "live");
     const hasDecodedFrame = remoteV.readyState >= 2 && remoteV.videoWidth > 0 && remoteV.videoHeight > 0;
     const visible = remoteVideoSource !== "off" && !!(t && !t.muted && hasDecodedFrame);
