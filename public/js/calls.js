@@ -100,6 +100,17 @@ const photoImg = (src, cls = "") => `<img${cls ? ` class="${cls}"` : ""} src="${
 
 // ---------- the call window ----------
 let active = null;
+const DEVICE_ID = (() => {
+  const key = "faxton-call-device-id";
+  try {
+    let id = sessionStorage.getItem(key);
+    if (!id) {
+      id = crypto.randomUUID?.() || ("fx-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12));
+      sessionStorage.setItem(key, id);
+    }
+    return id;
+  } catch { return "fx-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12); }
+})();
 // Phones and tablets can't share a screen with sound (and most can't share one at all).
 const isPhone = () => /Android|iPhone|iPod|iPad|Mobi|FaxtonApp\/mobile/i.test(navigator.userAgent || "") || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ""));
 const SHARE_TIP = "Share screen (with audio when your browser offers it)";
@@ -107,7 +118,7 @@ const NO_SOUND_MSG = "Shared without sound. In Chrome, tick “Also share tab/sy
 const spkIc = (on) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${on ? '<path d="M15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg>`;
 // Asks the browser for the screen with sound; an older browser that rejects the sound options gets a video-only request instead.
 export async function getScreen(md = navigator.mediaDevices) {
-  const video = { cursor: "always", frameRate: { ideal: 30, max: 30 } };
+  const video = { cursor: "always", width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60 } };
   try {
     return await md.getDisplayMedia({ video, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true }, systemAudio: "include", selfBrowserSurface: "exclude", surfaceSwitching: "include", preferCurrentTab: false });
   } catch (e) {
@@ -117,17 +128,18 @@ export async function getScreen(md = navigator.mediaDevices) {
 }
 // The second audio line is the 2nd "m=audio" section of an offer: the first carries the microphone, the second the shared sound.
 const sharedMidOf = (sdp) => { const secs = String(sdp || "").split(/\r?\nm=/).slice(1).filter((x) => x.startsWith("audio")); const m = secs[1] && /a=mid:(\S+)/.exec(secs[1]); return m ? m[1] : null; };
-function run({ id, me, role, kind, other, offer }) {
+function run({ id, me, role, kind, other, offer, handoffAwaitOffer = false }) {
   if (active) { toast("You’re already on a call."); return null; }
   const isCaller = role === "caller", name = other.name || "Faxton", recKey = isCaller ? "recCaller" : "recCallee";
   const ov = document.createElement("div"); ov.className = "cl-ov cs-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Call with " + name);
   const pic = (other.photo ? photoImg(other.photo) : "") + `<span class="cs-ini">${esc(initials(name))}</span>`;
   const hasDM = !!navigator.mediaDevices?.getDisplayMedia, canShare = hasDM, nativeCallAudio = window.Capacitor?.Plugins?.CallAudio, canRouteAudio = typeof nativeCallAudio?.setSpeakerphone === "function", recIc = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></svg>';
   ov.innerHTML = `<header class="cs-top"><span class="cs-logo"><img src="assets/mark.svg" alt="" width="32" height="28"><b>Faxton</b></span><i class="cs-sep"></i><span class="cs-state"><i class="cs-dot"></i><span id="clSt">${isCaller ? "Calling " + esc(name) + "…" : "Connecting…"}</span></span><span class="cl-rec" id="clPeerMute" hidden role="status">Muted</span><div class="cs-tn"><b>${esc(name)}</b><span id="clVt2">${isCaller ? "Calling…" : "Connecting…"}</span></div><span class="cl-rec" id="clRec" hidden><i></i> Recording</span><span class="cl-rec cs-snd" id="clSndOn" hidden role="status"><i></i> Sound shared</span><button type="button" class="cs-minb" id="clMin" aria-label="Minimise the call" title="Minimise">${icon("dchev", 22)}</button></header>
-    <div class="cs-stage"><video id="clRemote" autoplay playsinline></video><div class="cs-voice" id="clVoice"><div class="cs-ring"><span class="cs-pic">${pic}</span></div><h2>${esc(name)}</h2><p id="clVt">${isCaller ? "Calling…" : "Connecting…"}</p><div class="cs-wave" id="clWave" aria-hidden="true">${"<i></i>".repeat(29)}</div></div><video id="clLocal" class="cl-pip" autoplay playsinline muted hidden role="button" tabindex="0" aria-label="Expand your video"></video><button type="button" class="cs-pipmin" id="clPipMin" hidden aria-label="Minimize your video" title="Minimize your video"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button><audio id="clRemoteAudio" autoplay></audio><audio id="clShared" autoplay></audio></div>
+    <div class="cs-stage"><video id="clRemote" autoplay playsinline tabindex="0" aria-label="Other person&#39;s video or shared screen"></video><button type="button" class="cs-focus-exit" id="clFocusExit" hidden aria-label="Exit focused video view" title="Exit focus"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5"/></svg></button><div class="cs-voice" id="clVoice"><div class="cs-ring"><span class="cs-pic">${pic}</span></div><h2>${esc(name)}</h2><p id="clVt">${isCaller ? "Calling…" : "Connecting…"}</p><div class="cs-wave" id="clWave" aria-hidden="true">${"<i></i>".repeat(29)}</div></div><video id="clLocal" class="cl-pip" autoplay playsinline muted hidden role="button" tabindex="0" aria-label="Expand your video"></video><button type="button" class="cs-pipmin" id="clPipMin" hidden aria-label="Minimize your video" title="Minimize your video"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button><audio id="clRemoteAudio" autoplay></audio><audio id="clShared" autoplay></audio></div>
     <div class="cs-bar"><button type="button" class="cs-b" id="clMute" aria-pressed="false" aria-label="Mute"><span class="cs-ic">${icon("mic", 26)}</span><em>Mute</em></button>
       <button type="button" class="cs-b" id="clCam" aria-pressed="false" aria-label="Camera"><span class="cs-ic">${icon("video", 26)}</span><em>Camera</em></button>
       <button type="button" class="cs-b" id="clSpeaker" aria-pressed="false" aria-label="Speaker output" title="Change audio output"><span class="cs-ic">${spkIc(false)}</span><em>Speaker</em></button>
+      <button type="button" class="cs-b" id="clSwitch" aria-label="Switch this call to another signed-in device" title="Switch this call to another device"><span class="cs-ic">${icon("monitor", 26)}</span><em>Switch device</em></button>
       ${canShare ? `<i class="cs-bsep"></i><button type="button" class="cs-b" id="clShare" aria-pressed="false" aria-label="Share screen" title="${SHARE_TIP}"><span class="cs-ic">${icon("upload", 26)}</span><em>Share Screen</em></button>` : `<i class="cs-bsep"></i><button type="button" class="cs-b off" id="clShare" aria-disabled="true" aria-label="Share screen (not available here)" title="Screen sharing is not supported by this browser"><span class="cs-ic">${icon("upload", 26)}</span><em>Share Screen</em></button>`}
       <button type="button" class="cs-b" id="clSnd" aria-pressed="true" aria-label="Shared sound: on" hidden><span class="cs-ic">${spkIc(true)}</span><em>Shared sound</em></button>
       <button type="button" class="cs-b" id="clRecB" aria-pressed="false" aria-label="Record call"><span class="cs-ic">${recIc}</span><em>Record</em></button><i class="cs-bsep"></i>
@@ -135,7 +147,17 @@ function run({ id, me, role, kind, other, offer }) {
     <div class="cs-pill" id="clPill" role="button" tabindex="0" aria-label="Open the call"><span class="cs-pring"><span class="cs-pic sm">${pic}</span></span><div class="cs-pw"><b>${esc(name)}</b><small id="clPs">${isCaller ? "Calling…" : "Connecting…"}</small></div><i class="cs-sep"></i><button type="button" class="cs-pb" id="clMute2" aria-pressed="false" aria-label="Mute">${icon("mic", 20)}</button><button type="button" class="cs-pb" id="clSpeaker2" aria-pressed="false" aria-label="Speaker output" title="Change audio output">${spkIc(false)}</button>${canShare ? `<button type="button" class="cs-pb" id="clShare2" aria-label="Share screen" title="${SHARE_TIP}">${icon("upload", 20)}</button>` : ""}<button type="button" class="cs-pb end" id="clEnd2" aria-label="End call">${icon("phone", 22)}</button></div>`;
   document.body.append(ov); document.documentElement.classList.add("dlx-lock"); imgFallback(ov);
   if (!other.photo && other.uid) lookupPhoto(other.uid).then((src) => { if (src) $$(".cs-pic", ov).forEach((p) => p.insertAdjacentHTML("afterbegin", photoImg(src))); });
-  const el = (i) => $("#" + i, ov), remoteV = el("clRemote"), remoteAudio = el("clRemoteAudio"), localV = el("clLocal");
+  const el = (i) => $("#" + i, ov), remoteV = el("clRemote"), remoteAudio = el("clRemoteAudio"), localV = el("clLocal"), focusExit = el("clFocusExit");
+  let remoteFocus = false;
+  const setRemoteFocus = (on) => {
+    remoteFocus = !!on && remoteVideo;
+    ov.classList.toggle("cs-focus", remoteFocus);
+    focusExit.hidden = !remoteFocus;
+    focusExit.setAttribute("aria-label", remoteFocus ? "Exit focused video view" : "Focus video view");
+  };
+  focusExit.onclick = () => setRemoteFocus(false);
+  remoteV.onclick = () => { if (swapped) swapViews(false); else setRemoteFocus(!remoteFocus); };
+  remoteV.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRemoteFocus(!remoteFocus); } };
   const say = (t) => { el("clSt").textContent = /^(Calling|Ringing)…$/.test(t) ? t.replace("…", " " + name + "…") : t; el("clVt").textContent = t; el("clVt2").textContent = t; el("clPs").textContent = t; };
   const pc = new RTCPeerConnection(ICE), remote = new MediaStream(), remoteVideoStream = new MediaStream(), remoteAudioStream = new MediaStream(), preview = new MediaStream();
   let theirRec = false, mic = null, cam = null, screen = null, sAud = null, sStream = null, vtx = null, atx = null, dc = null, sharedMid = null, sndOn = true, startedAt = 0, timer = null, ended = false, closing = false, recorder = null, rec = null, unsubs = [], pending = [], remoteVideo = false, remoteVideoSource = "off", ringTO = null;
@@ -155,6 +177,8 @@ function run({ id, me, role, kind, other, offer }) {
       remoteV.load?.();
     }
     remoteV.style.display = on ? "block" : "none";
+    if (!on) setRemoteFocus(false);
+    remoteV.style.objectFit = remoteVideoSource === "screen" ? "contain" : "cover";
     el("clVoice").style.display = on ? "none" : "grid";
     ov.classList.toggle("has-video", on);
   };
@@ -183,7 +207,11 @@ function run({ id, me, role, kind, other, offer }) {
   localV.onclick = () => { if (!swapped) swapViews(true); }; localV.onkeydown = tileKey;
   remoteV.onclick = () => { if (swapped) swapViews(false); }; remoteV.onkeydown = (e) => { if (swapped) tileKey(e); };
   el("clPipMin").onclick = () => swapViews(false);
-  ov.addEventListener("keydown", (e) => { if (e.key === "Escape" && swapped) { e.stopPropagation(); swapViews(false); } });
+  ov.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (remoteFocus) { e.stopPropagation(); setRemoteFocus(false); }
+    else if (swapped) { e.stopPropagation(); swapViews(false); }
+  });
   setRemoteVideo(false);
   // Sound that comes with a shared screen arrives on its own audio line and plays through its own <audio>, so it never mixes into the voice or the wave.
   const sharedEl = el("clShared"), setSnd = (on) => { el("clSnd").hidden = !on; el("clSndOn").hidden = !(on && sAud); if (on) { sharedEl.muted = !sndOn; sharedEl.play?.().catch(() => {}); } else { sharedEl.pause?.(); } };
@@ -310,10 +338,10 @@ function run({ id, me, role, kind, other, offer }) {
   };
   const camMsg = (e) => (/NotAllowed|Permission|denied/i.test(String(e?.name + e?.message)) ? "Allow camera access in your settings to use video. This will be a voice call." : /NotFound|Overconstrained/i.test(String(e?.name)) ? "No camera was found, so this will be a voice call." : "The camera isn’t available, so this will be a voice call.");
   const useCamera = async () => {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 }, facingMode: "user" } });
     const next = s.getVideoTracks()[0], previous = cam;
     try {
-      if (!screen) { await vtx.sender.replaceTrack(next); setPreview(next); }
+      if (!screen) { await vtx.sender.replaceTrack(next); await tuneVideoSender(next, "camera"); setPreview(next); }
       cam = next;
       previous?.stop();
       syncLocal();
@@ -322,6 +350,19 @@ function run({ id, me, role, kind, other, offer }) {
   const setPreview = (t) => { preview.getVideoTracks().forEach((x) => preview.removeTrack(x)); if (t) preview.addTrack(t); syncLocal(); };
   const videoSourceKey = isCaller ? "videoCallerSource" : "videoCalleeSource";
   const publishVideoSource = (source) => patchCall(id, { [videoSourceKey]: source });
+  const tuneVideoSender = async (track, source) => {
+    if (!track) return;
+    try { track.contentHint = source === "screen" ? "detail" : "motion"; } catch {}
+    const sender = vtx?.sender;
+    if (!sender?.getParameters || !sender?.setParameters) return;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings?.length) return;
+      params.encodings[0].maxBitrate = source === "screen" ? 5000000 : 3000000;
+      params.encodings[0].maxFramerate = 30;
+      await sender.setParameters(params);
+    } catch (e) { console.debug("[Faxton call] Video quality profile was not applied.", e?.name || e); }
+  };
 
   // Native Android routing is required for a reliable earpiece/loudspeaker switch in the Capacitor WebView.
   let speakerOn = false, speakerReady = false;
@@ -392,6 +433,7 @@ function run({ id, me, role, kind, other, offer }) {
       cam.enabled = !cam.enabled;
       if (!screen) {
         await vtx.sender.replaceTrack(cam.enabled ? cam : null);
+        if (cam.enabled) await tuneVideoSender(cam, "camera");
         setPreview(cam.enabled ? cam : null);
         await publishVideoSource(cam.enabled ? "camera" : "off");
       }
@@ -404,6 +446,7 @@ function run({ id, me, role, kind, other, offer }) {
     await dropShareAudio();
     const back = cam && cam.enabled ? cam : null;
     await vtx.sender.replaceTrack(back).catch(() => {});
+    if (back) await tuneVideoSender(back, "camera");
     setPreview(back);
     await publishVideoSource(back ? "camera" : "off");
     el("clShare").querySelector("em").textContent = "Share Screen"; el("clShare").setAttribute("title", SHARE_TIP);
@@ -412,7 +455,7 @@ function run({ id, me, role, kind, other, offer }) {
     if (screen) return stopShare();
     if (!canShare) return toast("Screen sharing isn’t supported by this browser. Try an up-to-date browser.");
     try {
-      const s = await getScreen(); sStream = s; screen = s.getVideoTracks()[0]; screen.onended = stopShare; await vtx.sender.replaceTrack(screen); setPreview(screen); await publishVideoSource("screen");
+      const s = await getScreen(); sStream = s; screen = s.getVideoTracks()[0]; screen.onended = stopShare; await vtx.sender.replaceTrack(screen); await tuneVideoSender(screen, "screen"); setPreview(screen); await publishVideoSource("screen");
       const a = s.getAudioTracks()[0];
       if (a && atx) { sAud = a; a.onended = () => { if (sAud === a) dropShareAudio(); }; await atx.sender.replaceTrack(a); sendDc({ t: "snd", on: 1 }); el("clSndOn").hidden = false; }
       else toast(a ? "Shared without sound. This call doesn’t support shared sound." : NO_SOUND_MSG, { kind: "info", ms: 7000 });
