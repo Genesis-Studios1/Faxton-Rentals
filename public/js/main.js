@@ -387,11 +387,14 @@ async function syncBackendOnboarding(u) {
   if (!apiConfigured() || !u?.emailVerified) return;
   if (backendOnboardingSyncs.has(u.uid)) return backendOnboardingSyncs.get(u.uid);
   const pending = (async () => {
-  const snapshot = await getDoc(doc(db, "users", u.uid));
+  const [snapshot, ownerUid] = await Promise.all([
+    getDoc(doc(db, "users", u.uid)),
+    getOwnerUid().catch(() => null)
+  ]);
   const legacy = snapshot.exists() ? snapshot.data() : {};
-  // Admin, owner and support are staff roles, not marketplace onboarding choices.
-  // Sending the mapper's renter fallback for these accounts creates a noisy 409.
-  if (["admin", "owner", "support"].includes(legacy.role)) return;
+  // The config/owner claim is authoritative even if an older users/{uid}.role
+  // value has not yet been reconciled. Never send the owner through renter onboarding.
+  if (ownerUid === u.uid || ["admin", "owner", "support"].includes(legacy.role)) return;
   const payload = toBackendOnboardingPayload(legacy, u);
   await submitBackendOnboarding(payload);
   })();
