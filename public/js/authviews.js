@@ -388,7 +388,7 @@ export function setupPage(ctx) {
           target?.focus(); return false;
         }
       }
-      const required = $("[required]", active);
+      const required = Array.from(active.querySelectorAll("[required]"));
       for (const el of required) {
         if (!el.checkValidity()) { el.reportValidity?.(); el.focus(); say("Please complete the required fields before continuing."); return false; }
       }
