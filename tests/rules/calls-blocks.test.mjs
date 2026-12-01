@@ -10,6 +10,11 @@ const call = (to) => ({ convId: "", title: "", kind: "voice", status: "ringing",
 await t("unverified user cannot initiate a call", addDoc(collection(unverified, "calls"), { ...call("u2"), callerUid: "unverified", members: ["unverified", "u2"] }), false);
 const r = await addDocSafe(own, call("u2")); async function addDocSafe(db, d) { return addDoc(collection(db, "calls"), d); }
 await t("callee marks delivered", updateDoc(doc(u2, "calls", r.id), { delivered: true }));
+await t("caller can publish its own video source", updateDoc(doc(own, "calls", r.id), { videoCallerSource: "camera" }));
+await t("callee can publish its own video source", updateDoc(doc(u2, "calls", r.id), { videoCalleeSource: "screen" }));
+await t("caller cannot publish the callee video source", updateDoc(doc(own, "calls", r.id), { videoCalleeSource: "camera" }), false);
+await t("callee cannot publish the caller video source", updateDoc(doc(u2, "calls", r.id), { videoCallerSource: "screen" }), false);
+await t("caller cannot publish an unknown video source", updateDoc(doc(own, "calls", r.id), { videoCallerSource: "unknown" }), false);
 await t("callee cannot set an unknown call status", updateDoc(doc(u2, "calls", r.id), { status: "admin" }), false);
 await t("callee cannot send malformed SDP answer", updateDoc(doc(u2, "calls", r.id), { answer: { type: "offer", sdp: "x" } }), false);
 await t("caller cannot set an unknown call status", updateDoc(doc(own, "calls", r.id), { status: "admin" }), false);
@@ -30,7 +35,7 @@ await t("call to staff still allowed", addDoc(collection(own, "calls"), { ...cal
 await t("direct call cannot include an unrelated member", addDoc(collection(own, "calls"), { ...call("u2"), members: ["own", "u2", "adm"] }), false);
 const staffCall = await addDoc(collection(own, "calls"), { ...call("staff"), members: ["own"] });
 await t("ordinary user cannot claim a staff call", updateDoc(doc(u2, "calls", staffCall.id), { status: "active", answer: { type: "answer", sdp: "x" }, answeredAt: Date.now(), calleeUid: "u2", members: ["own", "u2"] }), false);
-await t("admin can claim a staff call for themselves", updateDoc(doc(adm, "calls", staffCall.id), { status: "active", answer: { type: "answer", sdp: "x" }, answeredAt: Date.now(), calleeUid: "adm", members: ["own", "adm"] }));
+await t("admin can claim a staff call and publish its camera state", updateDoc(doc(adm, "calls", staffCall.id), { status: "active", answer: { type: "answer", sdp: "x" }, answeredAt: Date.now(), calleeUid: "adm", members: ["own", "adm"], videoCalleeSource: "camera" }));
 await t("unrelated user cannot read the claimed staff call", getDoc(doc(u2, "calls", staffCall.id)), false);
 await t("u2 unblocks", deleteDoc(doc(u2, "blocks", "u2_own")));
 await t("call allowed again", addDoc(collection(own, "calls"), call("u2")));

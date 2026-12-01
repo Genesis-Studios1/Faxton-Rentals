@@ -546,7 +546,8 @@ service cloud.firestore {
           && request.resource.data.answer.keys().hasOnly(['type', 'sdp'])
           && request.resource.data.answer.type == 'answer'
           && short(request.resource.data.answer.sdp, 50000)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'calleeUid', 'members']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'calleeUid', 'members', 'videoCalleeSource'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['videoCalleeSource']) || request.resource.data.videoCalleeSource in ['off', 'camera', 'screen']);
       }
       allow create: if signedIn()
         && request.auth.token.email_verified == true
@@ -571,8 +572,9 @@ service cloud.firestore {
         );
       allow read: if signedIn() && (request.auth.uid in resource.data.members || (resource.data.calleeUid == 'staff' && (isAdmin() || isSupport())));
       allow update: if (isCaller()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'offer', 'endedAt', 'duration', 'recCaller', 'recorded', 'mutedCaller'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'offer', 'endedAt', 'duration', 'recCaller', 'recorded', 'mutedCaller', 'videoCallerSource'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mutedCaller']) || request.resource.data.mutedCaller is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['videoCallerSource']) || request.resource.data.videoCallerSource in ['off', 'camera', 'screen'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || request.resource.data.status in ['cancelled', 'missed', 'ended'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['offer'])
             || (request.resource.data.offer is map
@@ -580,8 +582,9 @@ service cloud.firestore {
               && request.resource.data.offer.type == 'offer'
               && short(request.resource.data.offer.sdp, 50000))))
         || (isCallee()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'endedAt', 'duration', 'recCallee', 'recorded', 'delivered', 'mutedCallee'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'endedAt', 'duration', 'recCallee', 'recorded', 'delivered', 'mutedCallee', 'videoCalleeSource'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mutedCallee']) || request.resource.data.mutedCallee is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['videoCalleeSource']) || request.resource.data.videoCalleeSource in ['off', 'camera', 'screen'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || request.resource.data.status in ['active', 'declined', 'ended'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['answer'])
             || (request.resource.data.answer is map

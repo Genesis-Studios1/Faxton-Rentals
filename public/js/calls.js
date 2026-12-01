@@ -138,7 +138,7 @@ function run({ id, me, role, kind, other, offer }) {
   const el = (i) => $("#" + i, ov), remoteV = el("clRemote"), remoteAudio = el("clRemoteAudio"), localV = el("clLocal");
   const say = (t) => { el("clSt").textContent = /^(Calling|Ringing)…$/.test(t) ? t.replace("…", " " + name + "…") : t; el("clVt").textContent = t; el("clVt2").textContent = t; el("clPs").textContent = t; };
   const pc = new RTCPeerConnection(ICE), remote = new MediaStream(), remoteVideoStream = new MediaStream(), remoteAudioStream = new MediaStream(), preview = new MediaStream();
-  let theirRec = false, mic = null, cam = null, screen = null, sAud = null, sStream = null, vtx = null, atx = null, dc = null, sharedMid = null, sndOn = true, startedAt = 0, timer = null, ended = false, closing = false, recorder = null, rec = null, unsubs = [], pending = [], remoteVideo = false, ringTO = null;
+  let theirRec = false, mic = null, cam = null, screen = null, sAud = null, sStream = null, vtx = null, atx = null, dc = null, sharedMid = null, sndOn = true, startedAt = 0, timer = null, ended = false, closing = false, recorder = null, rec = null, unsubs = [], pending = [], remoteVideo = false, remoteVideoSource = "off", ringTO = null;
   const S = { pc, stop: () => end("ended") };
   active = S;
   let stopTone = isCaller ? ringback() : null; const quiet = () => { stopTone?.(); stopTone = null; };
@@ -150,18 +150,22 @@ function run({ id, me, role, kind, other, offer }) {
       remoteV.play?.().catch(() => {});
     } else {
       remoteV.pause?.();
-      // Keep the video stream attached so a late-arriving track can start playback.
+      if (remoteV.srcObject) remoteV.srcObject = null;
+      remoteV.removeAttribute("src");
+      remoteV.load?.();
     }
     remoteV.style.display = on ? "block" : "none";
     el("clVoice").style.display = on ? "none" : "grid";
     ov.classList.toggle("has-video", on);
   };
   const checkVideo = () => {
-    const t = remote.getVideoTracks().find((track) => track.readyState === "live");
-    const visible = !!(t && t.readyState === "live" && !t.muted);
-    setRemoteVideo(visible);
+    const t = remoteVideoStream.getVideoTracks().find((track) => track.readyState === "live");
+    const hasDecodedFrame = remoteV.readyState >= 2 && remoteV.videoWidth > 0 && remoteV.videoHeight > 0;
+    const visible = remoteVideoSource !== "off" && !!(t && !t.muted && hasDecodedFrame);
+    if (visible !== remoteVideo) setRemoteVideo(visible);
   };
-  const vidTimer = setInterval(checkVideo, 800); remoteV.addEventListener("resize", checkVideo);
+  const vidTimer = setInterval(checkVideo, 800);
+  ["resize", "loadeddata", "playing", "timeupdate"].forEach((eventName) => remoteV.addEventListener(eventName, checkVideo));
   const syncLocal = () => { const v = preview.getVideoTracks()[0]; localV.hidden = !v; localV.srcObject = v ? preview : null; localV.classList.toggle("mirror", !!v && v === cam); if (!v && swapped) swapViews(false); el("clCam").setAttribute("aria-pressed", String(!!cam && cam.enabled)); el("clShare").setAttribute("aria-pressed", String(!!screen)); };
   // Tapping the small self-view swaps the two <video> elements' places with CSS (same elements, same streams: nothing restarts).
   let swapped = false;
@@ -180,7 +184,6 @@ function run({ id, me, role, kind, other, offer }) {
   el("clPipMin").onclick = () => swapViews(false);
   ov.addEventListener("keydown", (e) => { if (e.key === "Escape" && swapped) { e.stopPropagation(); swapViews(false); } });
   setRemoteVideo(false);
-  remoteV.srcObject = remote;
   // Sound that comes with a shared screen arrives on its own audio line and plays through its own <audio>, so it never mixes into the voice or the wave.
   const sharedEl = el("clShared"), setSnd = (on) => { el("clSnd").hidden = !on; el("clSndOn").hidden = !(on && sAud); if (on) { sharedEl.muted = !sndOn; sharedEl.play?.().catch(() => {}); } else { sharedEl.pause?.(); } };
   const isSharedTx = (tx) => !!tx && (tx === atx || (!!sharedMid && tx.mid === sharedMid));
@@ -316,6 +319,8 @@ function run({ id, me, role, kind, other, offer }) {
     } catch (e) { s.getTracks().forEach((t) => t.stop()); throw e; }
   };
   const setPreview = (t) => { preview.getVideoTracks().forEach((x) => preview.removeTrack(x)); if (t) preview.addTrack(t); syncLocal(); };
+  const videoSourceKey = isCaller ? "videoCallerSource" : "videoCalleeSource";
+  const publishVideoSource = (source) => patchCall(id, { [videoSourceKey]: source });
 
   // Native Android routing is required for a reliable earpiece/loudspeaker switch in the Capacitor WebView.
   let speakerOn = false, speakerReady = false;
@@ -377,19 +382,36 @@ function run({ id, me, role, kind, other, offer }) {
     void patchCall(id, { [isCaller ? "mutedCaller" : "mutedCallee"]: locallyMuted });
   };
   el("clCam").onclick = async () => {
-    try { if (!cam) { await useCamera(); return; } cam.enabled = !cam.enabled; if (!screen) { await vtx.sender.replaceTrack(cam.enabled ? cam : null); setPreview(cam.enabled ? cam : null); } syncLocal(); } catch (e) { toast(camMsg(e).replace(" This will be a voice call.", "").replace(", so this will be a voice call", "")); }
+    try {
+      if (!cam) {
+        await useCamera();
+        if (!screen) await publishVideoSource("camera");
+        return;
+      }
+      cam.enabled = !cam.enabled;
+      if (!screen) {
+        await vtx.sender.replaceTrack(cam.enabled ? cam : null);
+        setPreview(cam.enabled ? cam : null);
+        await publishVideoSource(cam.enabled ? "camera" : "off");
+      }
+      syncLocal();
+    } catch (e) { toast(camMsg(e).replace(" This will be a voice call.", "").replace(", so this will be a voice call", "")); }
   };
   const dropShareAudio = async () => { const t = sAud; sAud = null; if (t) { t.onended = null; try { t.stop(); } catch {} } try { await atx?.sender.replaceTrack(null); } catch {} sendDc({ t: "snd", on: 0 }); el("clSndOn").hidden = true; };
   const stopShare = async () => {
     if (!screen) return; const old = screen, st = sStream; screen = null; sStream = null; old.onended = null; try { old.stop(); } catch {} st?.getTracks().forEach((t) => { try { t.stop(); } catch {} });
     await dropShareAudio();
-    const back = cam && cam.enabled ? cam : null; await vtx.sender.replaceTrack(back).catch(() => {}); setPreview(back); el("clShare").querySelector("em").textContent = "Share Screen"; el("clShare").setAttribute("title", SHARE_TIP);
+    const back = cam && cam.enabled ? cam : null;
+    await vtx.sender.replaceTrack(back).catch(() => {});
+    setPreview(back);
+    await publishVideoSource(back ? "camera" : "off");
+    el("clShare").querySelector("em").textContent = "Share Screen"; el("clShare").setAttribute("title", SHARE_TIP);
   };
   el("clShare").onclick = async () => {
     if (screen) return stopShare();
     if (!canShare) return toast("Screen sharing isn’t supported by this browser. Try an up-to-date browser.");
     try {
-      const s = await getScreen(); sStream = s; screen = s.getVideoTracks()[0]; screen.onended = stopShare; await vtx.sender.replaceTrack(screen); setPreview(screen);
+      const s = await getScreen(); sStream = s; screen = s.getVideoTracks()[0]; screen.onended = stopShare; await vtx.sender.replaceTrack(screen); setPreview(screen); await publishVideoSource("screen");
       const a = s.getAudioTracks()[0];
       if (a && atx) { sAud = a; a.onended = () => { if (sAud === a) dropShareAudio(); }; await atx.sender.replaceTrack(a); sendDc({ t: "snd", on: 1 }); el("clSndOn").hidden = false; }
       else toast(a ? "Shared without sound. This call doesn’t support shared sound." : NO_SOUND_MSG, { kind: "info", ms: 7000 });
@@ -449,6 +471,17 @@ function run({ id, me, role, kind, other, offer }) {
     const peerMuted = isCaller ? c.mutedCallee === true : c.mutedCaller === true;
     el("clPeerMute").hidden = !peerMuted;
     el("clPeerMute").textContent = peerMuted ? "Other caller is muted" : "";
+    const peerSourceValue = isCaller ? c.videoCalleeSource : c.videoCallerSource;
+    const nextPeerVideoSource = ["camera", "screen"].includes(peerSourceValue) ? peerSourceValue : "off";
+    if (nextPeerVideoSource !== remoteVideoSource) {
+      remoteVideoSource = nextPeerVideoSource;
+      setRemoteVideo(false);
+      if (remoteVideoSource !== "off") {
+        remoteV.srcObject = remoteVideoStream;
+        remoteV.play?.().catch(() => {});
+        checkVideo();
+      }
+    }
     if (isCaller && c.delivered && !c.answer && !startedAt && !pc.remoteDescription) say("Ringing…");
     if (isCaller && c.answer) quiet();
     if (isCaller && c.answer && c.answer.sdp !== appliedAnswerSdp) {
@@ -483,7 +516,7 @@ function run({ id, me, role, kind, other, offer }) {
       if (isCaller) {
         // The call document already exists (created by startCall); attach our offer to it.
         if (kind === "video") { try { await useCamera(); } catch (e) { toast(camMsg(e)); } }
-        const o = await pc.createOffer(); await pc.setLocalDescription(o); sharedMid = atx?.mid || sharedMidOf(o.sdp); await patchCall(id, { offer: { type: o.type, sdp: o.sdp } });
+        const o = await pc.createOffer(); await pc.setLocalDescription(o); sharedMid = atx?.mid || sharedMidOf(o.sdp); await patchCall(id, { offer: { type: o.type, sdp: o.sdp }, [videoSourceKey]: cam?.enabled ? "camera" : "off" });
         ringTO = setTimeout(() => { if (!startedAt) { patchCall(id, { status: "missed" }); toast("No answer."); end("missed"); } }, 45000);
       } else {
         const cur = await getDoc(doc(db, "calls", id)); if (!cur.exists() || cur.data().status !== "ringing") { toast("That call has ended."); return end("ended"); }
@@ -493,7 +526,7 @@ function run({ id, me, role, kind, other, offer }) {
         atx = pc.getTransceivers().find((t) => t.mid && t.mid === sharedMid) || null;
         if (kind === "video") { try { await useCamera(); } catch (e) { toast(camMsg(e)); } }
         const a = await pc.createAnswer(); await pc.setLocalDescription(a);
-        await patchCall(id, { answer: { type: a.type, sdp: a.sdp }, status: "active", answeredAt: Date.now(), calleeUid: me, members: arrayUnion(me) });
+        await patchCall(id, { answer: { type: a.type, sdp: a.sdp }, status: "active", answeredAt: Date.now(), calleeUid: me, members: arrayUnion(me), [videoSourceKey]: cam?.enabled ? "camera" : "off" });
         armConnect();
       }
     } catch (e) { toast(e.message || "The call couldn’t start."); end("cancelled"); }
