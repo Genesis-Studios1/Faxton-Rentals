@@ -56,7 +56,7 @@ export async function route(ctx, sub) {
     case "": return (await D()).overview(ctx);
     case "queue": return queue(ctx);
     case "waitlist": return (await import("./waitlist.js")).page(ctx);
-    case "listings": return listings(ctx);
+    case "listings": return apiConfigured() ? (await import("./phase8-property-review.js")).propertyReviewPage(ctx) : listings(ctx);
     case "users": return (await import("./ax-sections.js")).usersPage(ctx);
     case "account-review": return (await import("./phase8-admin.js")).accountReviewPage(ctx);
     case "property-review": return (await import("./phase8-property-review.js")).propertyReviewPage(ctx);
@@ -157,7 +157,7 @@ function mediaDialog(ctx, l, done) {
 }
 async function loadUsers() { return data.safe("users"); }
 async function addListingDialog(ctx, ls, list) {
-  const users = await loadUsers(), me = ctx.S.user.uid;
+  const users = apiConfigured() ? [] : await loadUsers(), me = ctx.S.user.uid;
   const agents = users.filter((u) => ["agent", "agency", "landlord"].includes(u.role) || u.id === me).sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : String(a.name).localeCompare(String(b.name))));
   const d = dialog({ title: "Add listing", size: "lg", icon: "clipList", body: `<form id="nl" class="ax-form nl-form" novalidate>
     <div class="nl-intro full"><span class="nl-intro-icon">${I("home", 20)}</span><div><strong>Bring your property to Faxton</strong><p>Complete the details below. You can add photos and a video before submitting for review.</p></div></div>
@@ -316,7 +316,7 @@ async function addListingDialog(ctx, ls, list) {
           doneCount++; status.textContent = "Uploaded " + doneCount + " of " + total + " files.";
         }
         await api.submitBackendPropertyForReview(backendPropertyId);
-        data.invalidate("listings"); changed(); d.close(); toast("Property submitted for review."); return;
+        data.invalidate("listings"); changed(); d.close(); toast("Property submitted for review."); list?.repaint?.(); return;
       }
       if (photoFiles.length || videoFiles.length) throw new Error("Direct uploads require the Faxton backend to be configured. Please try again later.");
       const images = im, videos = vd;
@@ -683,4 +683,9 @@ export function serviceRequests(ctx) {
           empty: { icon: "wrench", title: "No service requests yet", hint: "When someone asks for tiling, plumbing or another home service from the Home services page, it shows up here." } });
       } };
     } });
+}
+
+
+export async function openAdminAddListing(ctx, refresh = () => {}) {
+  return addListingDialog(ctx, [], { repaint: refresh });
 }
