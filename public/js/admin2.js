@@ -162,7 +162,7 @@ async function addListingDialog(ctx, ls, list) {
     </div><small class="ax-muted">Use 0 for the ground floor.</small></div>
     <label class="ax-field"><span>Bedrooms</span><input class="ax-input" name="beds" type="number" min="0" max="99" value="2" required></label>
     <label class="ax-field"><span>Bathrooms</span><input class="ax-input" name="baths" type="number" min="0" max="99" value="2" required></label>
-    <label class="ax-field full"><span>Listed by</span><select class="ax-input" name="agent">${agents.map((u) => `<option value="${esc(u.id)}" ${u.id === me ? "selected" : ""}>${esc(u.name || u.email)}${u.id === me ? " (me)" : ""} · ${esc(ROLE_LABEL[roleOf(ctx, u)] || "")}</option>`).join("") || `<option value="${esc(me)}">${esc(meName(ctx))} (me)</option>`}</select></label>
+    ${apiConfigured() ? `<div class="ax-field full nl-owner-note"><span class="ax-lbl">Listing owner</span><p class="ax-muted">This admin-created listing will be assigned to your Faxton account. To list on behalf of another property owner, use an authorised agent account or ask the owner to submit it.</p></div>` : `<label class="ax-field full"><span>Listed by</span><select class="ax-input" name="agent">${agents.map((u) => `<option value="${esc(u.id)}" ${u.id === me ? "selected" : ""}>${esc(u.name || u.email)}${u.id === me ? " (me)" : ""} · ${esc(ROLE_LABEL[roleOf(ctx, u)] || "")}</option>`).join("") || `<option value="${esc(me)}">${esc(meName(ctx))} (me)</option>`}</select></label>` }
     <label class="ax-field full"><span>Description</span><textarea class="ax-input" name="desc" rows="3" maxlength="800"></textarea></label>
     <div class="ax-field full nl-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
       <strong class="nl-section-title">${I("checkc", 17)}<span>Property features</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Enter how many of each feature the property has. You can add your own too.</small>
@@ -185,6 +185,10 @@ async function addListingDialog(ctx, ls, list) {
     <p class="ax-err full" role="alert" id="nle"></p></form>`, footer: `${btn("Cancel", { attrs: "data-x" })}${btn("Create listing", { v: "primary", attrs: "data-ok" })}` });
   const loc = mountLoc(d.el, { ids: { country: "nlCountry", state: "nlState", lga: "nlLga" }, area: { id: "nlArea" }, cityId: "nlCity" });
   let where = null;
+  // Keep one backend draft across upload retries so a transient failure cannot create duplicate listings.
+  let backendPropertyId = null;
+  const uploadedPhotoFiles = new WeakSet();
+  const uploadedVideoFiles = new WeakSet();
   $("#nlLoc", d.el).addEventListener("click", async () => {
     const pin = await pickLocation({ lat: where?.lat, lng: where?.lng });
     if (pin) { where = pin; $("#nlLocT", d.el).textContent = "Saved (" + pin.lat.toFixed(4) + ", " + pin.lng.toFixed(4) + ")"; }
@@ -233,27 +237,35 @@ async function addListingDialog(ctx, ls, list) {
         if (im.length || vd.length) throw new Error("Use the upload fields for backend listings. External media links are not supported here yet.");
         const propertyType = /house|duplex/i.test(f.type) ? "house" : /room|studio/i.test(f.type) ? "room" : "apartment";
         const api = await import("./api-properties.js");
-        const property = await api.createBackendPropertyFromListing({
-          title: f.title.trim(), description: f.desc.trim(), ...P,
-          addressLine: String(f.streetAddress).trim(), latitude: where?.lat ?? null, longitude: where?.lng ?? null,
-          propertyType, propertySubtype: f.type, listingMode: f.type === "Shortlet" ? "shortlet" : "long_term",
-          priceAmount: +f.price, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
-          buildingType: f.buildingType, parking: +f.parking || 0, amenities: [], features
-        });
+        if (!backendPropertyId) {
+          const property = await api.createBackendPropertyFromListing({
+            title: f.title.trim(), description: f.desc.trim(), ...P,
+            addressLine: String(f.streetAddress).trim(), latitude: where?.lat ?? null, longitude: where?.lng ?? null,
+            propertyType, propertySubtype: f.type, listingMode: f.type === "Shortlet" ? "shortlet" : "long_term",
+            priceAmount: +f.price, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
+            buildingType: f.buildingType, parking: +f.parking || 0, amenities: [], features
+          });
+          backendPropertyId = property.id;
+        }
         const status = $("#nlUploadStatus", d.el);
+        if (backendPropertyId) status.textContent = "Saving media to the same listing draft…";
         const total = photoFiles.length + videoFiles.length;
         let doneCount = 0;
         for (const file of photoFiles) {
+          if (uploadedPhotoFiles.has(file)) continue;
           status.textContent = "Uploading " + file.name + "…";
-          await api.uploadBackendPropertyImage(property.id, file);
+          await api.uploadBackendPropertyImage(backendPropertyId, file);
+          uploadedPhotoFiles.add(file);
           doneCount++; status.textContent = "Uploaded " + doneCount + " of " + total + " files.";
         }
         for (const file of videoFiles) {
+          if (uploadedVideoFiles.has(file)) continue;
           status.textContent = "Uploading " + file.name + "…";
-          await api.uploadBackendPropertyVideo(property.id, file);
+          await api.uploadBackendPropertyVideo(backendPropertyId, file);
+          uploadedVideoFiles.add(file);
           doneCount++; status.textContent = "Uploaded " + doneCount + " of " + total + " files.";
         }
-        await api.submitBackendPropertyForReview(property.id);
+        await api.submitBackendPropertyForReview(backendPropertyId);
         data.invalidate("listings"); changed(); d.close(); toast("Property submitted for review."); return;
       }
       if (photoFiles.length || videoFiles.length) throw new Error("Direct uploads require the Faxton backend to be configured. Please try again later.");
