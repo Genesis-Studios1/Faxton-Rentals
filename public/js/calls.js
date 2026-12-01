@@ -756,7 +756,7 @@ export function watchIncoming(ctx, staff) {
     }
   };
   // Listen by membership: that is the query the database rules can prove is allowed.
-  const unsubs = [onSnapshot(query(collection(db, "calls"), where("members", "array-contains", u.uid)), (s) => handle(s.docs.map((d) => ({ ...d.data(), id: d.id })), (e) => signalError("incoming call listener", e))];
+  const unsubs = [onSnapshot(query(collection(db, "calls"), where("members", "array-contains", u.uid)), (s) => handle(s.docs.map((d) => ({ ...d.data(), id: d.id }))), (e) => signalError("incoming call listener", e))];
   if (staff) unsubs.push(onSnapshot(query(collection(db, "calls"), where("calleeUid", "==", "staff")), (s) => handle(s.docs.map((d) => ({ ...d.data(), id: d.id }))), (e) => signalError("staff incoming call listener", e)));
   return () => { unsubs.forEach((f) => f()); close(); closeHandoff(); };
 }
