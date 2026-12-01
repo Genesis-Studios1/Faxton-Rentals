@@ -116,7 +116,6 @@ async function bookings(ctx) {
       const wire = () => { VS.mountViewings(root, ctx, v, redraw); $$("[data-vt]", root).forEach((b) => (b.onclick = () => { tab = b.dataset.vt; redraw(); })); };
       wire(); VS.watchOverdue(ctx, () => v, redraw);
     } };
-}
   } catch (error) {
     console.warn("[Faxton viewings] Viewings page failed while rendering.", error);
     return {
