@@ -191,14 +191,14 @@ async function addListingDialog(ctx, ls, list) {
     <div class="ax-field full nl-section nl-media-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
       <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Add clear photos of the rooms and exterior. You can upload up to 30 photos (10 MB each) and one MP4 or WebM video longer than 1 minute 30 seconds.</small>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
-        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong);border-radius:10px;background:var(--ax-surface-2)">
+        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong, var(--ax-border));border-radius:10px;background:var(--ax-surface-2, transparent)">
           <b>Property photos</b><small class="ax-muted">JPG, PNG or WebP · Up to 30 photos</small>
           <input type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
           <button type="button" class="ax-btn" id="nlChoosePhotos">${I("img",16)}<span>Choose photos</span></button>
           <span class="ax-muted" id="nlPhotoNames" aria-live="polite">No photos selected</span>
           <div id="nlPhotoPreview" style="display:flex;flex-wrap:wrap;gap:6px"></div>
         </section>
-        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong);border-radius:10px;background:var(--ax-surface-2)">
+        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong, var(--ax-border));border-radius:10px;background:var(--ax-surface-2, transparent)">
           <b>Property video</b><small class="ax-muted">MP4 or WebM · Up to 250 MB</small>
           <input type="file" id="nlVideoFile" accept="video/mp4,video/webm" hidden>
           <button type="button" class="ax-btn" id="nlChooseVideo">${I("video",16)}<span>Choose video</span></button>
@@ -566,7 +566,7 @@ async function resolveSos(ctx, v, api) {
 function callTo(ctx, uid, name, title) { if (!uid) return toast("We don’t have an account to call for this person.", { tone: "bad" }); CALLS.startCall(ctx, { to: uid, toName: name || "User", kind: "voice", title: title || "Faxton team" }); }
 function viewingDrawer(ctx, v, api) {
   const s = v.sos, open = sosOpen(v), t = v.trusted, when = whenOf(v), loc = s?.lat != null && s?.lng != null ? `https://www.google.com/maps?q=${s.lat},${s.lng}` : "";
-  const body = `${s ? `<div class="ax-safety" ${open ? 'role="alert"' : 'style="background:var(--ax-surface-2);color:var(--ax-text);border:1px solid var(--ax-border)"'}><b>${I("alert", 18)} ${open ? "Safety alert raised" : "Safety alert resolved"}</b><p>Raised ${esc(fmt.dateTime(s.at))}${s.kind ? ` · ${esc(s.kind)}` : ""}${s.resolvedAt ? ` · Resolved by ${esc(s.resolvedBy || "the team")} on ${esc(fmt.dateTime(s.resolvedAt))}` : ""}</p>
+  const body = `${s ? `<div class="ax-safety" ${open ? 'role="alert"' : 'style="background:var(--ax-surface-2, transparent);color:var(--ax-text);border:1px solid var(--ax-border)"'}><b>${I("alert", 18)} ${open ? "Safety alert raised" : "Safety alert resolved"}</b><p>Raised ${esc(fmt.dateTime(s.at))}${s.kind ? ` · ${esc(s.kind)}` : ""}${s.resolvedAt ? ` · Resolved by ${esc(s.resolvedBy || "the team")} on ${esc(fmt.dateTime(s.resolvedAt))}` : ""}</p>
       ${t ? `<p>Trusted contact: <b>${esc(t.name)}</b> ${esc(t.phone || "")}</p>` : ""}${loc ? `<p><a class="ax-ext" href="${esc(loc)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Open location on the map ${I("ext", 14)}</a></p>` : ""}
       ${open ? `<div class="ax-row">${btn("Call renter", { size: "sm", ic: "phone", attrs: "data-callr" })}${btn("Call agent", { size: "sm", ic: "phone", attrs: "data-calla" })}${btn("Mark resolved", { v: "primary", size: "sm", ic: "check", attrs: "data-resolve" })}</div><p style="font-size:12px">In an emergency call ${esc(VS.EMERGENCY_NUMBER)}, Nigeria’s emergency number.</p>` : ""}</div>` : ""}
     ${section("Viewing", dl([["Property", esc(v.title)], ["Area", esc(v.area)], ["When", `${esc(isNaN(when) ? String(v.when) : when.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}, ${esc(v.slot || "")}`], ["Tour", esc(v.tour || "In-person tour")], ["Status", `<button type="button" class="ax-chipbtn" data-status>${chipFor("viewing", v.status)}${I("chevD", 14)}</button>`]]))}
