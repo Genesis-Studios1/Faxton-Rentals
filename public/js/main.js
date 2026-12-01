@@ -771,6 +771,7 @@ async function refreshAuthState(u) {
     const open = document.visibilityState === "visible" ? S.openChat : "";
     const has = c.length > 0; if (has !== S.hasConvs) { S.hasConvs = has; PRES.refresh(); }
     PRES.ackDelivery(c, "u");
+    const wasFirst = firstConv; firstConv = false;
     const freshMessages = wasFirst ? [] : c.filter((x) => {
       const stamp = (x.lastAt?.seconds || 0) + "." + (x.lastAt?.nanoseconds || 0);
       return x.lastBy === "s" && previousConvMessages.get(x.id) !== stamp && x.id !== open;
