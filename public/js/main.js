@@ -389,6 +389,9 @@ async function syncBackendOnboarding(u) {
   const pending = (async () => {
   const snapshot = await getDoc(doc(db, "users", u.uid));
   const legacy = snapshot.exists() ? snapshot.data() : {};
+  // Admin, owner and support are staff roles, not marketplace onboarding choices.
+  // Sending the mapper's renter fallback for these accounts creates a noisy 409.
+  if (["admin", "owner", "support"].includes(legacy.role)) return;
   const payload = toBackendOnboardingPayload(legacy, u);
   await submitBackendOnboarding(payload);
   })();
