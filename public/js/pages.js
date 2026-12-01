@@ -309,6 +309,16 @@ export async function applicationsPage(ctx) {
 
 // ============================ my rental (overview) ============================
 export async function rentalPage(ctx) {
+  if (ctx.S.isAdmin || ["admin", "owner"].includes(ctx.S.role)) {
+    return { title: "My rentals", admin: true, pending: 0, html: '<div class="ax-body"><div class="ax-card" style="padding:24px"><span class="ax-eyebrow">Admin workspace</span><h1 class="ax-h1">My rentals is for renter accounts</h1><p class="ax-sub">Your admin account does not have applicant access. Use the admin console to review listings, applications, offers and viewings.</p><a class="ax-btn ax-primary" href="#/admin">Open admin console</a></div></div>' };
+  }
+  const roleHome = { landlord: "/portfolio", agency: "/agency", agent: "/agent-dashboard" }[ctx.S.role];
+  if (roleHome) {
+    return { title: "My rentals", role: ctx.S.role, html: '<div class="ax-body"><div class="ax-card" style="padding:24px"><span class="ax-eyebrow">Property workspace</span><h1 class="ax-h1">Your rental management tools are in your dashboard</h1><p class="ax-sub">My rentals is reserved for renter accounts. Open your property workspace to manage listings, applications and offers.</p><a class="ax-btn ax-primary" href="#' + roleHome + '">Open property dashboard</a></div></div>' };
+  }
+  if (ctx.S.role !== "renter") {
+    return { title: "My rentals", html: '<div class="rf" style="max-width:760px;margin:0 auto;padding:24px 16px"><h1 class="rf-h1">My rentals is for renter accounts</h1><p class="rf-sub">Open the support console if you need staff assistance.</p><a class="btn primary" href="#/admin/support">Open support console</a></div>' };
+  }
   const { apps, act, l } = await tenancy(ctx), [ds, de] = (act && addYear(act.moveIn)) || [], [docs, proofs] = await Promise.all([st.myDocs(ctx.S.user), PAY.myProofs(ctx.S.user.uid)]);
   const first = (ctx.S.user.displayName || "").split(" ")[0], paid = proofs.filter((p) => p.status === "Confirmed").reduce((s, p) => s + (+p.amount || 0), 0), lastPaid = proofs.find((p) => p.status === "Confirmed");
   const quick = [["#/documents", "pdf", "Documents", "Agreements, receipts and ID"], ["#/payments", "wallet", "Payments", "Pay by bank transfer, get receipts"], ["#/bookings", "cal", "Viewings", "Upcoming and past viewings"], ["#/messages", "msg", l ? "Message agent" : "Messages", l ? "Chat with your agent" : "Chat with agents"]];
