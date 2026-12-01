@@ -296,7 +296,7 @@ export async function render() {
   wire();
   scrollTo(0, 0);
   view.mount?.(app, ctx);
-  if (S.user) import("./apps.js").then((APPS) => { if (S.user?.uid !== u.uid) return; APPS.startUpdateWatch(S); APPS.syncShellAutoUpdate(S.profile?.prefs?.autoUpdate); }).catch(() => {});
+  if (S.user) { const appUid = S.user.uid; import("./apps.js").then((APPS) => { if (S.user?.uid !== appUid) return; APPS.startUpdateWatch(S); APPS.syncShellAutoUpdate(S.profile?.prefs?.autoUpdate); }).catch((e) => console.warn("[Faxton] Shell update watcher could not start", e)); }
   // Never start a tour on top of the "Check your email" screen or a legal page; it starts once the account is verified and the real home shows.
   const gated = !!S.user && (G.needsVerify(S.user) || LEGAL_PATHS.includes(path));
   const tk = !S.user || gated ? null : path === "/" ? (S.isAdmin || ROLE_UI[S.role] ? null : "renter") : S.isAdmin && path === "/admin" ? "admin" : ROLE_UI[S.role]?.home === path ? S.role : null;
