@@ -123,21 +123,21 @@ function run({ id, me, role, kind, other, offer }) {
   const ov = document.createElement("div"); ov.className = "cl-ov cs-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Call with " + name);
   const pic = (other.photo ? photoImg(other.photo) : "") + `<span class="cs-ini">${esc(initials(name))}</span>`;
   const hasDM = !!navigator.mediaDevices?.getDisplayMedia, canShare = hasDM, nativeCallAudio = window.Capacitor?.Plugins?.CallAudio, canRouteAudio = typeof nativeCallAudio?.setSpeakerphone === "function", recIc = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></svg>';
-  ov.innerHTML = `<header class="cs-top"><span class="cs-logo"><img src="assets/mark.svg" alt="" width="32" height="28"><b>Faxton</b></span><i class="cs-sep"></i><span class="cs-state"><i class="cs-dot"></i><span id="clSt">${isCaller ? "Calling " + esc(name) + "…" : "Connecting…"}</span></span><div class="cs-tn"><b>${esc(name)}</b><span id="clVt2">${isCaller ? "Calling…" : "Connecting…"}</span></div><span class="cl-rec" id="clRec" hidden><i></i> Recording</span><span class="cl-rec cs-snd" id="clSndOn" hidden role="status"><i></i> Sound shared</span><button type="button" class="cs-minb" id="clMin" aria-label="Minimise the call" title="Minimise">${icon("dchev", 22)}</button></header>
-    <div class="cs-stage"><video id="clRemote" autoplay playsinline></video><div class="cs-voice" id="clVoice"><div class="cs-ring"><span class="cs-pic">${pic}</span></div><h2>${esc(name)}</h2><p id="clVt">${isCaller ? "Calling…" : "Connecting…"}</p><div class="cs-wave" id="clWave" aria-hidden="true">${"<i></i>".repeat(29)}</div></div><video id="clLocal" class="cl-pip" autoplay playsinline muted hidden role="button" tabindex="0" aria-label="Expand your video"></video><button type="button" class="cs-pipmin" id="clPipMin" hidden aria-label="Minimize your video" title="Minimize your video"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button><audio id="clShared" autoplay></audio></div>
+  ov.innerHTML = `<header class="cs-top"><span class="cs-logo"><img src="assets/mark.svg" alt="" width="32" height="28"><b>Faxton</b></span><i class="cs-sep"></i><span class="cs-state"><i class="cs-dot"></i><span id="clSt">${isCaller ? "Calling " + esc(name) + "…" : "Connecting…"}</span></span><span class="cl-rec" id="clPeerMute" hidden role="status">Muted</span><div class="cs-tn"><b>${esc(name)}</b><span id="clVt2">${isCaller ? "Calling…" : "Connecting…"}</span></div><span class="cl-rec" id="clRec" hidden><i></i> Recording</span><span class="cl-rec cs-snd" id="clSndOn" hidden role="status"><i></i> Sound shared</span><button type="button" class="cs-minb" id="clMin" aria-label="Minimise the call" title="Minimise">${icon("dchev", 22)}</button></header>
+    <div class="cs-stage"><video id="clRemote" autoplay playsinline></video><div class="cs-voice" id="clVoice"><div class="cs-ring"><span class="cs-pic">${pic}</span></div><h2>${esc(name)}</h2><p id="clVt">${isCaller ? "Calling…" : "Connecting…"}</p><div class="cs-wave" id="clWave" aria-hidden="true">${"<i></i>".repeat(29)}</div></div><video id="clLocal" class="cl-pip" autoplay playsinline muted hidden role="button" tabindex="0" aria-label="Expand your video"></video><button type="button" class="cs-pipmin" id="clPipMin" hidden aria-label="Minimize your video" title="Minimize your video"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button><audio id="clRemoteAudio" autoplay></audio><audio id="clShared" autoplay></audio></div>
     <div class="cs-bar"><button type="button" class="cs-b" id="clMute" aria-pressed="false" aria-label="Mute"><span class="cs-ic">${icon("mic", 26)}</span><em>Mute</em></button>
       <button type="button" class="cs-b" id="clCam" aria-pressed="false" aria-label="Camera"><span class="cs-ic">${icon("video", 26)}</span><em>Camera</em></button>
-      ${canRouteAudio ? `<button type="button" class="cs-b" id="clSpeaker" aria-pressed="false" aria-label="Turn speaker on" title="Use loudspeaker"><span class="cs-ic">${spkIc(false)}</span><em>Speaker</em></button>` : ""}
+      <button type="button" class="cs-b" id="clSpeaker" aria-pressed="false" aria-label="Speaker output" title="Change audio output"><span class="cs-ic">${spkIc(false)}</span><em>Speaker</em></button>
       ${canShare ? `<i class="cs-bsep"></i><button type="button" class="cs-b" id="clShare" aria-pressed="false" aria-label="Share screen" title="${SHARE_TIP}"><span class="cs-ic">${icon("upload", 26)}</span><em>Share Screen</em></button>` : `<i class="cs-bsep"></i><button type="button" class="cs-b off" id="clShare" aria-disabled="true" aria-label="Share screen (not available here)" title="Screen sharing is not supported by this browser"><span class="cs-ic">${icon("upload", 26)}</span><em>Share Screen</em></button>`}
       <button type="button" class="cs-b" id="clSnd" aria-pressed="true" aria-label="Shared sound: on" hidden><span class="cs-ic">${spkIc(true)}</span><em>Shared sound</em></button>
       <button type="button" class="cs-b" id="clRecB" aria-pressed="false" aria-label="Record call"><span class="cs-ic">${recIc}</span><em>Record</em></button><i class="cs-bsep"></i>
       <button type="button" class="cs-b end" id="clEnd" aria-label="End call"><span class="cs-ic">${icon("phone", 28)}</span><em>End Call</em></button></div>
-    <div class="cs-pill" id="clPill" role="button" tabindex="0" aria-label="Open the call"><span class="cs-pring"><span class="cs-pic sm">${pic}</span></span><div class="cs-pw"><b>${esc(name)}</b><small id="clPs">${isCaller ? "Calling…" : "Connecting…"}</small></div><i class="cs-sep"></i><button type="button" class="cs-pb" id="clMute2" aria-pressed="false" aria-label="Mute">${icon("mic", 20)}</button>${canRouteAudio ? `<button type="button" class="cs-pb" id="clSpeaker2" aria-pressed="false" aria-label="Turn speaker on" title="Use loudspeaker">${spkIc(false)}</button>` : ""}${canShare ? `<button type="button" class="cs-pb" id="clShare2" aria-label="Share screen" title="${SHARE_TIP}">${icon("upload", 20)}</button>` : ""}<button type="button" class="cs-pb end" id="clEnd2" aria-label="End call">${icon("phone", 22)}</button></div>`;
+    <div class="cs-pill" id="clPill" role="button" tabindex="0" aria-label="Open the call"><span class="cs-pring"><span class="cs-pic sm">${pic}</span></span><div class="cs-pw"><b>${esc(name)}</b><small id="clPs">${isCaller ? "Calling…" : "Connecting…"}</small></div><i class="cs-sep"></i><button type="button" class="cs-pb" id="clMute2" aria-pressed="false" aria-label="Mute">${icon("mic", 20)}</button><button type="button" class="cs-pb" id="clSpeaker2" aria-pressed="false" aria-label="Speaker output" title="Change audio output">${spkIc(false)}</button>${canShare ? `<button type="button" class="cs-pb" id="clShare2" aria-label="Share screen" title="${SHARE_TIP}">${icon("upload", 20)}</button>` : ""}<button type="button" class="cs-pb end" id="clEnd2" aria-label="End call">${icon("phone", 22)}</button></div>`;
   document.body.append(ov); document.documentElement.classList.add("dlx-lock"); imgFallback(ov);
   if (!other.photo && other.uid) lookupPhoto(other.uid).then((src) => { if (src) $$(".cs-pic", ov).forEach((p) => p.insertAdjacentHTML("afterbegin", photoImg(src))); });
-  const el = (i) => $("#" + i, ov), remoteV = el("clRemote"), localV = el("clLocal");
+  const el = (i) => $("#" + i, ov), remoteV = el("clRemote"), remoteAudio = el("clRemoteAudio"), localV = el("clLocal");
   const say = (t) => { el("clSt").textContent = /^(Calling|Ringing)…$/.test(t) ? t.replace("…", " " + name + "…") : t; el("clVt").textContent = t; el("clVt2").textContent = t; el("clPs").textContent = t; };
-  const pc = new RTCPeerConnection(ICE), remote = new MediaStream(), preview = new MediaStream();
+  const pc = new RTCPeerConnection(ICE), remote = new MediaStream(), remoteVideoStream = new MediaStream(), remoteAudioStream = new MediaStream(), preview = new MediaStream();
   let theirRec = false, mic = null, cam = null, screen = null, sAud = null, sStream = null, vtx = null, atx = null, dc = null, sharedMid = null, sndOn = true, startedAt = 0, timer = null, ended = false, closing = false, recorder = null, rec = null, unsubs = [], pending = [], remoteVideo = false, ringTO = null;
   const S = { pc, stop: () => end("ended") };
   active = S;
@@ -146,11 +146,11 @@ function run({ id, me, role, kind, other, offer }) {
   const setRemoteVideo = (on) => {
     remoteVideo = on;
     if (on) {
-      if (remoteV.srcObject !== remote) remoteV.srcObject = remote;
+      if (remoteV.srcObject !== remoteVideoStream) remoteV.srcObject = remoteVideoStream;
       remoteV.play?.().catch(() => {});
     } else {
       remoteV.pause?.();
-      if (remoteV.srcObject) remoteV.srcObject = null;
+      // Keep the video stream attached so a late-arriving track can start playback.
     }
     remoteV.style.display = on ? "block" : "none";
     el("clVoice").style.display = on ? "none" : "grid";
@@ -158,7 +158,7 @@ function run({ id, me, role, kind, other, offer }) {
   };
   const checkVideo = () => {
     const t = remote.getVideoTracks().find((track) => track.readyState === "live");
-    const visible = !!(t && !t.muted && remoteV.videoWidth > 0);
+    const visible = !!(t && t.readyState === "live" && !t.muted);
     setRemoteVideo(visible);
   };
   const vidTimer = setInterval(checkVideo, 800); remoteV.addEventListener("resize", checkVideo);
@@ -190,14 +190,22 @@ function run({ id, me, role, kind, other, offer }) {
   pc.ontrack = (e) => {
     if (e.track.kind === "audio" && isSharedTx(e.transceiver)) { sharedIn = new MediaStream([e.track]); sharedEl.srcObject = sharedIn; return; }
     if (!remote.getTracks().includes(e.track)) remote.addTrack(e.track);
-    if (e.track.kind === "video") {
-      e.track.onunmute = () => { if (remoteV.srcObject !== remote) remoteV.srcObject = remote; checkVideo(); remoteV.play?.().catch(() => {}); };
-      e.track.onmute = checkVideo;
-      e.track.onended = () => { try { remote.removeTrack(e.track); } catch {} checkVideo(); };
+    if (e.track.kind === "audio") {
+      if (!remoteAudioStream.getTracks().includes(e.track)) remoteAudioStream.addTrack(e.track);
+      remoteAudio.srcObject = remoteAudioStream;
+      remoteAudio.play?.().catch(() => {});
+      e.track.onended = () => { try { remoteAudioStream.removeTrack(e.track); remote.removeTrack(e.track); } catch {} };
+      return;
     }
-    remoteV.srcObject = remote;
-    remoteV.play?.().catch(() => {});
-    checkVideo();
+    if (e.track.kind === "video") {
+      if (!remoteVideoStream.getTracks().includes(e.track)) remoteVideoStream.addTrack(e.track);
+      remoteV.srcObject = remoteVideoStream;
+      e.track.onunmute = () => { checkVideo(); remoteV.play?.().catch(() => {}); };
+      e.track.onmute = checkVideo;
+      e.track.onended = () => { try { remoteVideoStream.removeTrack(e.track); remote.removeTrack(e.track); } catch {} checkVideo(); };
+      remoteV.play?.().catch(() => {});
+      checkVideo();
+    }
   };
   let connectTO = null, recoveryTO = null, restartBusy = false, appliedOfferSdp = isCaller ? "" : (offer?.sdp || ""), appliedAnswerSdp = "";
   const restartIce = async () => {
@@ -306,20 +314,33 @@ function run({ id, me, role, kind, other, offer }) {
   };
   const startNativeAudio = async () => {
     if (!canRouteAudio) return;
-    try { await nativeCallAudio.startCallAudio(); speakerReady = true; [el("clSpeaker"), el("clSpeaker2")].filter(Boolean).forEach((b) => { b.disabled = false; }); }
-    catch (e) { console.warn("[Faxton call] Could not initialise Android audio routing.", e); toast("Phone audio routing could not be initialised. You can still use the call."); }
+    try { await nativeCallAudio.startCallAudio(); speakerReady = true; }
+    catch (e) { console.warn("[Faxton call] Could not initialise Android audio routing.", e); }
   };
-  if (canRouteAudio) {
-    [el("clSpeaker"), el("clSpeaker2")].filter(Boolean).forEach((b) => { b.disabled = true; b.onclick = async () => {
-      if (!speakerReady) return;
-      const next = !speakerOn;
-      try { await nativeCallAudio.setSpeakerphone({ enabled: next }); speakerOn = next; paintSpeaker(); }
-      catch (e) { console.warn("[Faxton call] Speakerphone switch failed.", e); toast("Could not change the call audio output."); }
-    }; });
-  }
+  const chooseSpeaker = async () => {
+    try {
+      if (canRouteAudio && speakerReady) {
+        const next = !speakerOn;
+        await nativeCallAudio.setSpeakerphone({ enabled: next });
+        speakerOn = next; paintSpeaker(); return;
+      }
+      if (typeof remoteAudio.setSinkId === "function") {
+        if (speakerOn) { await remoteAudio.setSinkId(""); speakerOn = false; paintSpeaker(); return; }
+        if (typeof navigator.mediaDevices?.selectAudioOutput === "function") {
+          const output = await navigator.mediaDevices.selectAudioOutput();
+          await remoteAudio.setSinkId(output.deviceId);
+          speakerOn = true; paintSpeaker(); return;
+        }
+      }
+      toast("Your mobile browser controls call audio output through the phone’s media-output or speaker controls.", { kind: "info", ms: 5000 });
+    } catch (e) {
+      if (e?.name !== "NotAllowedError") { console.warn("[Faxton call] Audio output selection failed.", e); toast("Could not change the call audio output."); }
+    }
+  };
+  [el("clSpeaker"), el("clSpeaker2")].filter(Boolean).forEach((b) => { b.onclick = chooseSpeaker; });
 
   // ---- controls ----
-  el("clMute").onclick = () => { const t = mic?.getAudioTracks()[0]; if (!t) return; t.enabled = !t.enabled; el("clMute").setAttribute("aria-pressed", String(!t.enabled)); el("clMute2").setAttribute("aria-pressed", String(!t.enabled)); el("clMute").querySelector("em").textContent = t.enabled ? "Mute" : "Unmute"; };
+  el("clMute").onclick = () => { const t = mic?.getAudioTracks()[0]; if (!t) return; t.enabled = !t.enabled; el("clMute").setAttribute("aria-pressed", String(!t.enabled)); el("clMute2").setAttribute("aria-pressed", String(!t.enabled)); el("clMute").querySelector("em").textContent = t.enabled ? "Mute" : "Unmute"; patchCall(id, { [isCaller ? "mutedCaller" : "mutedCallee"]: !t.enabled }); };
   el("clCam").onclick = async () => {
     try { if (!cam) { await useCamera(); return; } cam.enabled = !cam.enabled; if (!screen) { await vtx.sender.replaceTrack(cam.enabled ? cam : null); setPreview(cam.enabled ? cam : null); } syncLocal(); } catch (e) { toast(camMsg(e).replace(" This will be a voice call.", "").replace(", so this will be a voice call", "")); }
   };
@@ -378,7 +399,7 @@ function run({ id, me, role, kind, other, offer }) {
     if (closing) return; closing = true; ended = true; quiet(); playSound("callEnd"); waveStop?.(); clearTimeout(ringTO); clearTimeout(connectTO); clearTimeout(recoveryTO); clearInterval(timer); clearInterval(vidTimer); stopRec();
     const dur = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
     patchCall(id, { status: startedAt ? "ended" : status, endedAt: Date.now(), duration: dur }); // in the background: the screen never waits for the network
-    try { unsubs.forEach((f) => f()); [mic, cam, screen, sStream].forEach((s2) => { try { s2?.getTracks ? s2.getTracks().forEach((t) => t.stop()) : s2?.stop(); } catch {} }); remoteV.pause?.(); remoteV.srcObject = null; sharedEl.pause?.(); sharedEl.srcObject = null; pc.close(); } catch {}
+    try { unsubs.forEach((f) => f()); [mic, cam, screen, sStream].forEach((s2) => { try { s2?.getTracks ? s2.getTracks().forEach((t) => t.stop()) : s2?.stop(); } catch {} }); remoteV.pause?.(); remoteV.srcObject = null; remoteAudio.pause?.(); remoteAudio.srcObject = null; sharedEl.pause?.(); sharedEl.srcObject = null; pc.close(); } catch {}
     if (canRouteAudio) nativeCallAudio.stopCallAudio?.().catch((e) => console.warn("[Faxton call] Could not restore phone audio routing.", e));
     try { say(dur ? `Call ended · ${fmtDur(dur)}` : "Call ended"); ov.classList.add("ended"); $$(".cs-b,.cs-pb", ov).forEach((b) => { if (b.id !== "clEnd" && b.id !== "clEnd2") b.disabled = true; }); } catch {}
     document.documentElement.classList.remove("dlx-lock"); active = null;
@@ -390,6 +411,7 @@ function run({ id, me, role, kind, other, offer }) {
   const onDoc = (c) => {
     if (!c || closing) return;
     const theirs = isCaller ? c.recCallee : c.recCaller; if (theirs && !theirRec) toast("The other person started recording this call."); theirRec = !!theirs; showRec(!!(c.recCaller || c.recCallee));
+    const peerMuted = isCaller ? c.mutedCallee === true : c.mutedCaller === true; el("clPeerMute").hidden = !peerMuted;
     if (isCaller && c.delivered && !c.answer && !startedAt && !pc.remoteDescription) say("Ringing…");
     if (isCaller && c.answer) quiet();
     if (isCaller && c.answer && c.answer.sdp !== appliedAnswerSdp) {

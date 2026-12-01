@@ -32,7 +32,8 @@ await t("conversation owner cannot add staff-DM metadata later", updateDoc(doc(r
 await t("conversation owner cannot rewrite the staff participant", updateDoc(doc(r1, "conversations/r1__dm_st1"), { agent: { id: "r2" } }), false);
 await t("conversation owner cannot change listing identity metadata", updateDoc(doc(r1, "conversations/r1__dm_st1"), { listingId: "another-user-listing" }), false);
 await t("conversation owner cannot mark staff-side delivery as read", updateDoc(doc(r1, "conversations/r1__dm_st1"), { "rd.s": serverTimestamp() }), false);
-await t("conversation owner cannot change staff unread state", updateDoc(doc(r1, "conversations/r1__dm_st1"), { staffUnread: false }), false);
+await t("renter can flag a new message as unread for staff", updateDoc(doc(r1, "conversations/r1__dm_st1"), { staffUnread: true }));
+await t("renter cannot clear staff unread state", updateDoc(doc(r1, "conversations/r1__dm_st1"), { staffUnread: false }), false);
 await t("staff member in a real direct chat can read the renter presence", getDoc(doc(st1, "presence/r1")));
 await t("renter cannot read another renter", getDoc(doc(r2, "presence/r1")), false);
 await t("signed-out cannot read", getDoc(doc(anon, "presence/st1")), false);

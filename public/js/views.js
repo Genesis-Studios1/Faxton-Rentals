@@ -90,8 +90,18 @@ export async function route(ctx) {
 
 // ---------- bookings / payments ----------
 async function bookings(ctx) {
+  try {
   const [PG, VS] = await Promise.all([import("./pages.js"), import("./viewsafe.js")]);
-  const v = await st.myViewings(ctx.S.user);
+  let v;
+  try { v = await st.myViewings(ctx.S.user); }
+  catch (error) {
+    console.warn("[Faxton viewings] Could not load the renter's viewings.", error);
+    return {
+      title: "Viewings",
+      html: `<div class="rf rf-in"><header class="rf-ph"><div><span class="rf-eyebrow">My rentals</span><h1 class="rf-h1">Viewings</h1><p class="rf-sub">Your scheduled and past viewings.</p></div></header><section class="rf-card" role="alert" style="padding:24px"><h2>We couldn’t load your viewings</h2><p class="rf-sub">Your renter account does not need admin access. Check your connection and try again.</p><button class="btn primary" type="button" data-retry-viewings>Try again</button></section></div>`,
+      mount(root) { const retry = $("[data-retry-viewings]", root); if (retry) retry.onclick = () => ctx.go("#/bookings"); }
+    };
+  }
   // Fill in who the agent is for viewings booked before the safety system existed.
   v.forEach((x) => { if (!x.agentName) x.agentName = "Faxton agent"; if (!x.trusted) x.trusted = VS.getTrusted(ctx.S.user.uid); });
   let tab = "up"; const up = () => v.filter((x) => !VS.isPast(x)).sort((a, b) => VS.startOf(a) - VS.startOf(b)), past = () => v.filter((x) => VS.isPast(x)).sort((a, b) => VS.startOf(b) - VS.startOf(a));
@@ -106,6 +116,14 @@ async function bookings(ctx) {
       const wire = () => { VS.mountViewings(root, ctx, v, redraw); $$("[data-vt]", root).forEach((b) => (b.onclick = () => { tab = b.dataset.vt; redraw(); })); };
       wire(); VS.watchOverdue(ctx, () => v, redraw);
     } };
+  } catch (error) {
+    console.warn("[Faxton viewings] Viewings page failed while rendering.", error);
+    return {
+      title: "Viewings",
+      html: `<div class="rf rf-in"><header class="rf-ph"><div><span class="rf-eyebrow">My rentals</span><h1 class="rf-h1">Viewings</h1><p class="rf-sub">Your scheduled and past viewings.</p></div></header><section class="rf-card" role="alert" style="padding:24px"><h2>We couldn’t display your viewings</h2><p class="rf-sub">Your renter account does not need admin access. Please try loading this page again.</p><button class="btn primary" type="button" data-retry-viewings>Try again</button></section></div>`,
+      mount(root) { const retry = $("[data-retry-viewings]", root); if (retry) retry.onclick = () => ctx.go("#/bookings"); }
+    };
+  }
 }
 async function payments(ctx) {
   const a = await st.myApplications(ctx.S.user);
@@ -311,7 +329,7 @@ async function messages(ctx, cid) {
           <form class="mx-comp" id="cf" autocomplete="off"><div class="mx-rec" id="mxRec" hidden><button type="button" id="recX" aria-label="Cancel recording">${icon("trash", 20)}</button><i class="mx-rdot"></i><span id="recT">0:00</span><div class="mx-live" id="recW">${"<i></i>".repeat(28)}</div><button type="button" class="mx-recsend" id="recS" aria-label="Send voice message">${icon("send", 20)}</button></div><input type="file" id="mxFile" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" multiple hidden><button type="button" class="mx-ib mx-circ" id="emojiBtn" aria-label="Emoji">${icon("smile", 22)}</button><button type="button" class="mx-ib mx-circ" id="mxAttach" aria-label="Add a photo" title="Add a photo">${icon("plus", 22)}</button><input id="ci" placeholder="${staff ? "Type a message… or /switch" : "Type a message"}" maxlength="2000" aria-label="Message"><button class="mx-send" id="sendB" aria-label="Send" type="submit"><span class="mx-mic">${icon("mic", 24)}</span><span class="mx-snd">${icon("send", 22)}</span></button></form>`;
         $$("[data-soon]", chat).forEach((b) => (b.onclick = () => toast("Coming soon.")));
         // Back goes one step back when the list is right below this chat in the history; otherwise it replaces the chat with the list (no pile of entries).
-        const bk = $(".mx-back", chat); if (bk) bk.onclick = (e) => { e.preventDefault(); if (listBelow && history.length > 1) history.back(); else location.replace(location.href.split("#")[0] + "#/messages"); };
+        const bk = $(".mx-back", chat); if (bk) bk.onclick = (e) => { e.preventDefault(); location.hash = "#/messages"; };
         // --- reply, pin, photos ---
         let replyTo = null, ms = MSG_CACHE.get(thisCid) || [], msLoaded = MSG_CACHE.has(thisCid), msErr = false, firstPaint = true;
         const paintReply = () => { const r = $("#mxReply"); if (!r) return; r.hidden = !replyTo; r.innerHTML = replyTo ? `<div><b>${esc(replyTo.name)}</b><span>${esc(replyTo.text)}</span></div><button type="button" aria-label="Cancel reply">${icon("x", 16)}</button>` : ""; const x = $("button", r); if (x) x.onclick = () => { replyTo = null; paintReply(); }; };
@@ -323,8 +341,9 @@ async function messages(ctx, cid) {
         // "typing…" under the name: the other side writes a small marker (at most every 4 seconds). We time it from when it arrives here, so device clocks never matter.
         let tyAt = c.typing?.at || 0, tyUntil = 0, tyTimer = null; const subTxt = $("#mxSub")?.textContent || "";
         // under the name: "typing…" while they type, else "Online" / "Last seen …" when they share it, else their role
-        const paintSub = () => { const sub = $("#mxSub"); if (!sub) return; const on = Date.now() < tyUntil, pl = RC.presenceLine(pres); sub.textContent = on ? "typing…" : pl || subTxt; sub.classList.toggle("typing", on); sub.classList.toggle("online", !on && pres.state === "online"); };
-        const paintTyping = (cc) => { const t = cc?.typing; if (!$("#mxSub")) return; if (t && t.uid !== me && t.at !== tyAt) { tyAt = t.at; tyUntil = Date.now() + 5000; clearTimeout(tyTimer); tyTimer = setTimeout(paintSub, 5100); } paintSub(); };
+        let tyKind = c.typing?.type || "text";
+        const paintSub = () => { const sub = $("#mxSub"); if (!sub) return; const on = Date.now() < tyUntil, pl = RC.presenceLine(pres); sub.textContent = on ? (tyKind === "voice" ? "recording a voice message…" : "typing…") : pl || subTxt; sub.classList.toggle("typing", on); sub.classList.toggle("online", !on && pres.state === "online"); };
+        const paintTyping = (cc) => { const t = cc?.typing; if (!$("#mxSub")) return; if (t && t.uid !== me && (t.at !== tyAt || (t.type || "text") !== tyKind)) { tyAt = t.at; tyKind = t.type || "text"; tyUntil = Date.now() + 6000; clearTimeout(tyTimer); tyTimer = setTimeout(paintSub, 6100); } paintSub(); };
         drawChat.paintTyping = paintTyping; drawChat.paintSub = paintSub; drawChat.stopTyping = () => clearTimeout(tyTimer);
         let tySent = 0; $("#ci").addEventListener("input", (e) => {
           const value = e.target.value.trim();
@@ -356,7 +375,7 @@ async function messages(ctx, cid) {
             try { const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error("That file couldn’t be read.")); r.readAsDataURL(f); }); const extra = { file: data, fname: f.name.slice(0, 80), fsize: f.size }; if (replyTo) extra.reply = replyTo; replyTo = null; paintReply(); await send("", extra); } catch (x) { toast(friendlyErr(x)); } } };
         // --- voice messages ---
         let vr = null;
-        const recUi = (on) => { $("#mxRec").hidden = !on; $("#cf").classList.toggle("recording", on); };
+        const recUi = (on) => { $("#mxRec").hidden = !on; $("#cf").classList.toggle("recording", on); if (on) st.setTyping(cid, me, "voice").catch(() => {}); else st.clearTyping(cid, me).catch(() => {}); };
         const stopVoice = (send2) => { if (!vr) return; const v = vr; vr = null; v.finish(send2); };
         const startVoice = async () => {
           if (vr) return stopVoice(true);

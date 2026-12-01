@@ -571,7 +571,8 @@ service cloud.firestore {
         );
       allow read: if signedIn() && (request.auth.uid in resource.data.members || (resource.data.calleeUid == 'staff' && (isAdmin() || isSupport())));
       allow update: if (isCaller()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'offer', 'endedAt', 'duration', 'recCaller', 'recorded'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'offer', 'endedAt', 'duration', 'recCaller', 'recorded', 'mutedCaller'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mutedCaller']) || request.resource.data.mutedCaller is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || request.resource.data.status in ['cancelled', 'missed', 'ended'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['offer'])
             || (request.resource.data.offer is map
@@ -579,7 +580,8 @@ service cloud.firestore {
               && request.resource.data.offer.type == 'offer'
               && short(request.resource.data.offer.sdp, 50000))))
         || (isCallee()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'endedAt', 'duration', 'recCallee', 'recorded', 'delivered'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'endedAt', 'duration', 'recCallee', 'recorded', 'delivered', 'mutedCallee'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mutedCallee']) || request.resource.data.mutedCallee is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || request.resource.data.status in ['active', 'declined', 'ended'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['answer'])
             || (request.resource.data.answer is map
@@ -660,14 +662,16 @@ service cloud.firestore {
         return owns() && request.resource.data.uid == resource.data.uid
           && request.resource.data.get('byStaff', null) == resource.data.get('byStaff', null)
           && request.resource.data.get('agent', {}).get('id', '') == resource.data.get('agent', {}).get('id', '')
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'lastAt', 'lastBy', 'unread', 'typing', 'dv', 'rd', 'pinned'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'lastAt', 'lastBy', 'unread', 'staffUnread', 'typing', 'dv', 'rd', 'pinned'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['last']) || short(request.resource.data.last, 2000))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastAt']) || request.resource.data.lastAt == request.time)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastBy']) || request.resource.data.lastBy == 'u')
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unread']) || request.resource.data.unread is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffUnread']) || request.resource.data.staffUnread == true)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['typing']) || request.resource.data.get('typing', null) == null
-            || (request.resource.data.typing is map && request.resource.data.typing.keys().hasOnly(['uid', 'at'])
-              && request.resource.data.typing.uid == request.auth.uid && request.resource.data.typing.at is int))
+            || (request.resource.data.typing is map && request.resource.data.typing.keys().hasOnly(['uid', 'at', 'type'])
+              && request.resource.data.typing.uid == request.auth.uid && request.resource.data.typing.at is int
+              && (!('type' in request.resource.data.typing) || request.resource.data.typing.type in ['text', 'voice'])))
           && request.resource.data.get('dv', {}).diff(resource.data.get('dv', {})).affectedKeys().hasOnly(['u'])
           && request.resource.data.get('rd', {}).diff(resource.data.get('rd', {})).affectedKeys().hasOnly(['u'])
           && (!request.resource.data.get('dv', {}).diff(resource.data.get('dv', {})).affectedKeys().hasAny(['u']) || request.resource.data.dv.u == request.time)
@@ -682,8 +686,9 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unread']) || request.resource.data.unread is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffUnread']) || request.resource.data.staffUnread is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['typing']) || request.resource.data.get('typing', null) == null
-            || (request.resource.data.typing is map && request.resource.data.typing.keys().hasOnly(['uid', 'at'])
-              && request.resource.data.typing.uid == request.auth.uid && request.resource.data.typing.at is int))
+            || (request.resource.data.typing is map && request.resource.data.typing.keys().hasOnly(['uid', 'at', 'type'])
+              && request.resource.data.typing.uid == request.auth.uid && request.resource.data.typing.at is int
+              && (!('type' in request.resource.data.typing) || request.resource.data.typing.type in ['text', 'voice'])))
           && request.resource.data.get('dv', {}).diff(resource.data.get('dv', {})).affectedKeys().hasOnly(['s'])
           && request.resource.data.get('rd', {}).diff(resource.data.get('rd', {})).affectedKeys().hasOnly(['s'])
           && (!request.resource.data.get('dv', {}).diff(resource.data.get('dv', {})).affectedKeys().hasAny(['s']) || request.resource.data.dv.s == request.time)
