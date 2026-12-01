@@ -371,7 +371,7 @@ function run({ id, me, role, kind, other, offer }) {
   el("clMute").onclick = () => {
     const tracks = mic?.getAudioTracks() || [];
     if (!tracks.length) return;
-    locallyMuted = !tracks[0].enabled;
+    locallyMuted = tracks.some((track) => track.enabled);
     tracks.forEach((t) => { t.enabled = !locallyMuted; });
     paintMute(locallyMuted);
     void patchCall(id, { [isCaller ? "mutedCaller" : "mutedCallee"]: locallyMuted });
