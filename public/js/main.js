@@ -301,6 +301,16 @@ export async function render() {
   const gated = !!S.user && (G.needsVerify(S.user) || LEGAL_PATHS.includes(path));
   const tk = !S.user || gated ? null : path === "/" ? (S.isAdmin || ROLE_UI[S.role] ? null : "renter") : S.isAdmin && path === "/admin" ? "admin" : ROLE_UI[S.role]?.home === path ? S.role : null;
   // Residence is collected during post-signup personalization; no second modal is needed.
+  const homeish = path === "/" || path === roleHome();
+  if (S.user && homeish && !G.needsVerify(S.user)) whenReady(async () => {
+    // Keep the optional Google profile-photo prompt independent of residence collection.
+    try {
+      const GP = await import("./gphoto.js");
+      if (S.askingPhoto || !S.user || G.needsVerify(S.user) || !(parse().path === "/" || parse().path === roleHome()) || document.querySelector("dialog[open]") || !GP.shouldOffer(S.user, S.profile)) return setTimeout(askNotifications, 600);
+      S.askingPhoto = true;
+      GP.askGooglePhoto(S, () => { S.askingPhoto = false; render(); setTimeout(askNotifications, 800); });
+    } catch { askNotifications(); }
+  });
   if (tk && !tourSeen(S.user, tk)) whenReady(() => { if (parse().path === path && S.user && !G.needsVerify(S.user)) startTour(S.user, (S.user.displayName || "").split(" ")[0], tk); });
 }
 const LEGAL_PATHS = ["/terms", "/privacy", "/license"];
