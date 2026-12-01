@@ -587,7 +587,7 @@ export function watchIncoming(ctx, staff) {
       box.classList.add("min"); patchCall(c.id, { delivered: true }); if (document.hidden || !document.hasFocus()) systemRing(c);
       $(".cl-x", box).onclick = () => box.classList.add("min"); $(".cl-mini", box).onclick = (e) => { if (!e.target.closest("button")) box.classList.remove("min"); };
       $$(".no", box).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); close(); patchCall(c.id, { status: "declined", endedAt: Date.now() }); }));
-      $$(".yes", box).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const cur = live.get(c.id) || c; close(); run({ id: c.id, me: u.uid, role: "callee", kind: c.kind, other: { uid: c.callerUid, name: c.callerName, photo: c.callerPhoto || PHOTO[c.callerUid] || "" }, offer: cur.offer || c.offer }); }));
+      $(".yes", box).forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const cur = live.get(c.id) || c; close(); await ensureIce(); run({ id: c.id, me: u.uid, role: "callee", kind: c.kind, other: { uid: c.callerUid, name: c.callerName, photo: c.callerPhoto || PHOTO[c.callerUid] || "" }, offer: cur.offer || c.offer }); }));
       $(".msg", box).onclick = () => { box.classList.add("min"); if (c.convId) location.hash = "#/messages/" + c.convId; };
       $(".mute", box).onclick = (e) => { ringOff(); e.currentTarget.querySelector("span").textContent = "Muted"; };
     }
