@@ -126,12 +126,13 @@ export async function saveProfile(uid, data) {
       if (!avatarProfile?.photo || typeof avatarProfile.photo !== "string") {
         throw new Error("Faxton could not confirm the saved profile photo.");
       }
-      // Firestore still powers legacy admin/public-card reads; keep only a small compressed mirror there.
-      legacyProfile.photo = data.photo;
+      // Keep the durable compressed avatar mirror in the public profile document, not the auth user record.
+      // This avoids stale user-document update preconditions during a Google photo save.
+      await setDoc(doc(db, "profiles", uid), { photo: data.photo, updatedAt: serverTimestamp() }, { merge: true });
     } else if (data?.photo === "") {
       // The backend accepts a null upload reference to remove the current R2 avatar.
       avatarProfile = await setBackendAvatar(null);
-      legacyProfile.photo = "";
+      await setDoc(doc(db, "profiles", uid), { photo: "", updatedAt: serverTimestamp() }, { merge: true });
     } else if (data?.photo !== undefined) {
       // A remote URL is not accepted as a substitute for the R2 upload workflow.
       throw new TypeError("Choose the profile photo from your device and try again.");
@@ -155,7 +156,7 @@ export async function saveProfile(uid, data) {
     }
 
     if (avatarProfile || updated || settings) {
-      // Keep the R2-backed URL as the active profile photo; never let the Firestore data-URL mirror shadow it.
+      // Keep the R2-backed URL as the active profile photo; the durable data-URL mirror lives only in profiles/{uid}.
       return { ...(avatarProfile || {}), ...(updated || {}), ...(settings || {}), ...legacyProfile,
         ...(avatarProfile?.photo ? { photo: avatarProfile.photo } : {}) };
     }
@@ -442,12 +443,13 @@ export const syncPublic = async (uid, d) => {
   pubCache.delete(uid);
   const safe = { ...d };
   if (apiConfigured() && typeof safe.photo === "string" && /^https:\/\//i.test(safe.photo)) {
-    // Signed R2 links expire. Reuse the durable compressed mirror from the legacy user document.
-    let legacy = null;
-    try { legacy = await getDoc(doc(db, "users", uid)); } catch {}
-    if (legacy) {
-      const durablePhoto = legacy.exists() ? legacy.data()?.photo : "";
-      safe.photo = typeof durablePhoto === "string" && durablePhoto.startsWith("data:image/") ? durablePhoto : deleteField();
+    // Signed R2 links expire. Reuse the durable compressed mirror from the public profile document.
+    let publicProfile = null;
+    try { publicProfile = await getDoc(doc(db, "profiles", uid)); } catch {}
+    if (publicProfile) {
+      const durablePhoto = publicProfile.exists() ? publicProfile.data()?.photo : "";
+      if (typeof durablePhoto === "string" && durablePhoto.startsWith("data:image/")) safe.photo = durablePhoto;
+      else delete safe.photo;
     } else {
       // A temporary Firestore read failure must not erase a previously saved public avatar.
       delete safe.photo;
