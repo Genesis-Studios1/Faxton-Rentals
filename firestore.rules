@@ -547,7 +547,7 @@ service cloud.firestore {
                 && request.resource.data.get('handoffAcceptedByDeviceId', '') is string
                 && request.resource.data.get('handoffAcceptedByDeviceId', '').size() > 0
                 && request.resource.data.get('handoffAcceptedByDeviceId', '').size() <= 100
-                && request.resource.data.get('handoffAcceptedAt', 0) is number));
+                && request.resource.data.get('handoffAcceptedAt', 0) is number)));
       }
       function mayClaimStaffCall() {
         return signedIn() && resource.data.get('calleeUid', '') == 'staff' && resource.data.get('status', '') == 'ringing' && (isAdmin() || isSupport())
