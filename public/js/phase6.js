@@ -1,4 +1,5 @@
 import { $, esc, icon, toast } from "./ui.js";
+import * as AX from "./ax.js";
 import { apiConfigured } from "./api-client.js";
 import { listMyBackendProperties, listBackendProperties } from "./api-properties.js";
 import * as st from "./store.js";
@@ -109,6 +110,7 @@ export function verificationPage(ctx) {
 export function verificationAdminPage(ctx) {
   return {
     title: "Verification review",
+    ...AX.staffFlags(ctx),
     html: `<div class="rf" style="max-width:1100px;margin:0 auto;padding:24px 16px"><span class="rf-eyebrow">Admin console</span><h1 class="rf-h1">Verification review</h1><p class="rf-sub">Review private evidence and record a reasoned decision.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><select id="verificationFilter" class="ax-input"><option value="pending">Pending</option><option value="needs_resubmission">Needs resubmission</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><select id="verificationSubject" class="ax-input"><option value="">All types</option><option value="identity">Identity</option><option value="business">Business</option><option value="property_ownership">Property ownership</option></select><button class="btn" id="verificationRefresh">Refresh</button></div><div id="verificationQueue">${empty("Loading review queue…")}</div><div id="verificationDetail"></div></div>`,
     async mount(root) {
       const queue=$("#verificationQueue",root), detail=$("#verificationDetail",root), filter=$("#verificationFilter",root), subject=$("#verificationSubject",root);
@@ -159,6 +161,7 @@ async function renderCaseDetail(host,id,isStaff,refresh) {
 export function supportAdminPage(ctx) {
   return {
     title: "Support case queue",
+    ...AX.staffFlags(ctx),
     html: `<div class="rf" style="max-width:1100px;margin:0 auto;padding:24px 16px"><span class="rf-eyebrow">Staff console</span><h1 class="rf-h1">Support & disputes</h1><p class="rf-sub">Triage support requests, property reports and rental disputes. Case history is visible only to the reporter and authorised support staff.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><select class="ax-input" id="supportQueueStatus"><option value="">All statuses</option><option value="open">Open</option><option value="in_review">In review</option><option value="waiting_for_user">Waiting for user</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select><button class="btn" id="supportQueueRefresh">Refresh</button></div><div id="supportQueue" style="margin-top:14px">${empty("Loading support cases…")}</div><div id="supportAdminDetail"></div></div>`,
     async mount(root) {
       const queue=$("#supportQueue",root),detail=$("#supportAdminDetail",root),filter=$("#supportQueueStatus",root);
