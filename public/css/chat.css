@@ -838,3 +838,18 @@ html.lbx-lock{overflow:hidden}
 .cl-handoff-actions .cl-handoff-accept{background:#12a477;border-color:#12a477;color:#fff}
 .cl-handoff-actions button:disabled{opacity:.65;cursor:wait}
 @media(max-width:480px){.cl-handoff-invite{bottom:calc(12px + env(safe-area-inset-bottom));padding:14px}.cl-handoff-actions button{flex:1}}
+
+/* Keep the WhatsApp-style Online / Last seen status fully readable in narrow mobile chat headers. */
+@media(max-width:860px){
+  .mx-head{align-items:center}
+  .mx-hn{min-width:0;flex:1 1 auto}
+  .mx-hn span.mx-sub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;overflow-wrap:anywhere;max-width:100%}
+}
+@media(max-width:380px){
+  .mx-head{gap:6px;padding-right:7px}
+  .mx-back{width:32px}
+  .mx-head .mx-hav img{width:36px;height:36px}
+  .mx-acts{gap:4px}
+  .mx-ab{width:34px;height:34px}
+  .mx-hn{min-width:76px}
+}

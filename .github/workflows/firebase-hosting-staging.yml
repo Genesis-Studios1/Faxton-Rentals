@@ -5,6 +5,7 @@ on:
     branches: [phase9-frontend-staging]
     paths:
       - "public/**"
+      - "firestore.rules"
       - "firebase.staging.json"
       - ".github/workflows/firebase-hosting-staging.yml"
       - "scripts/**"
