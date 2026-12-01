@@ -324,10 +324,13 @@ function run({ id, me, role, kind, other, offer }) {
         await nativeCallAudio.setSpeakerphone({ enabled: next });
         speakerOn = next; paintSpeaker(); return;
       }
-      if (typeof navigator.mediaDevices?.selectAudioOutput === "function" && typeof remoteAudio.setSinkId === "function") {
-        const output = await navigator.mediaDevices.selectAudioOutput();
-        await remoteAudio.setSinkId(output.deviceId);
-        speakerOn = true; paintSpeaker(); return;
+      if (typeof remoteAudio.setSinkId === "function") {
+        if (speakerOn) { await remoteAudio.setSinkId(""); speakerOn = false; paintSpeaker(); return; }
+        if (typeof navigator.mediaDevices?.selectAudioOutput === "function") {
+          const output = await navigator.mediaDevices.selectAudioOutput();
+          await remoteAudio.setSinkId(output.deviceId);
+          speakerOn = true; paintSpeaker(); return;
+        }
       }
       toast("Your mobile browser controls call audio output through the phone’s media-output or speaker controls.", { kind: "info", ms: 5000 });
     } catch (e) {
@@ -396,7 +399,7 @@ function run({ id, me, role, kind, other, offer }) {
     if (closing) return; closing = true; ended = true; quiet(); playSound("callEnd"); waveStop?.(); clearTimeout(ringTO); clearTimeout(connectTO); clearTimeout(recoveryTO); clearInterval(timer); clearInterval(vidTimer); stopRec();
     const dur = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
     patchCall(id, { status: startedAt ? "ended" : status, endedAt: Date.now(), duration: dur }); // in the background: the screen never waits for the network
-    try { unsubs.forEach((f) => f()); [mic, cam, screen, sStream].forEach((s2) => { try { s2?.getTracks ? s2.getTracks().forEach((t) => t.stop()) : s2?.stop(); } catch {} }); remoteV.pause?.(); remoteV.srcObject = null; sharedEl.pause?.(); sharedEl.srcObject = null; pc.close(); } catch {}
+    try { unsubs.forEach((f) => f()); [mic, cam, screen, sStream].forEach((s2) => { try { s2?.getTracks ? s2.getTracks().forEach((t) => t.stop()) : s2?.stop(); } catch {} }); remoteV.pause?.(); remoteV.srcObject = null; remoteAudio.pause?.(); remoteAudio.srcObject = null; sharedEl.pause?.(); sharedEl.srcObject = null; pc.close(); } catch {}
     if (canRouteAudio) nativeCallAudio.stopCallAudio?.().catch((e) => console.warn("[Faxton call] Could not restore phone audio routing.", e));
     try { say(dur ? `Call ended · ${fmtDur(dur)}` : "Call ended"); ov.classList.add("ended"); $$(".cs-b,.cs-pb", ov).forEach((b) => { if (b.id !== "clEnd" && b.id !== "clEnd2") b.disabled = true; }); } catch {}
     document.documentElement.classList.remove("dlx-lock"); active = null;
