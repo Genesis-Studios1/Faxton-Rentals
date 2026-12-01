@@ -3,7 +3,7 @@ importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
 
 firebase.initializeApp({
-  apiKey: "AIzaSyBraCvOGzGiEfmOZPmmi1ceVtkipJeATeE",
+  apiKey: "AIzaSyCsF-Ww6ZJOKl9gkyy20kUI00NM6m3MNX4",
   authDomain: "faxton-rentals-staging.firebaseapp.com",
   projectId: "faxton-rentals-staging",
   storageBucket: "faxton-rentals-staging.firebasestorage.app",
