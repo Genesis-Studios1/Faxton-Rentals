@@ -330,7 +330,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'Open'
         && short(request.resource.data.subject, 160) && short(request.resource.data.message, 2000)
         && request.resource.data.keys().size() <= 12;
-      allow read: if owns() || resource.data.get("agent", {}).get("id", "") == request.auth.uid || isAdmin() || isSupport();
+      allow read: if owns() || isAdmin() || isSupport();
       allow update: if isAdmin() || isSupport();
     }
     // Home-service requests (tiling, plumbing, ...) from the /services page. A signed-in user creates their own; the person who made it can
@@ -571,7 +571,8 @@ service cloud.firestore {
         );
       allow read: if signedIn() && (request.auth.uid in resource.data.members || (resource.data.calleeUid == 'staff' && (isAdmin() || isSupport())));
       allow update: if (isCaller()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'offer', 'endedAt', 'duration', 'recCaller', 'recorded'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'offer', 'endedAt', 'duration', 'recCaller', 'recorded', 'mutedCaller'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mutedCaller']) || request.resource.data.mutedCaller is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || request.resource.data.status in ['cancelled', 'missed', 'ended'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['offer'])
             || (request.resource.data.offer is map
@@ -579,7 +580,8 @@ service cloud.firestore {
               && request.resource.data.offer.type == 'offer'
               && short(request.resource.data.offer.sdp, 50000))))
         || (isCallee()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'endedAt', 'duration', 'recCallee', 'recorded', 'delivered'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt', 'endedAt', 'duration', 'recCallee', 'recorded', 'delivered', 'mutedCallee'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mutedCallee']) || request.resource.data.mutedCallee is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) || request.resource.data.status in ['active', 'declined', 'ended'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['answer'])
             || (request.resource.data.answer is map
@@ -655,7 +657,7 @@ service cloud.firestore {
       allow create: if (signedIn() && request.resource.data.uid == request.auth.uid
           && !('byStaff' in request.resource.data) && request.resource.data.keys().size() <= 20)
         || isAdmin() || isSupport();
-      allow read: if owns() || isAdmin() || isSupport();
+      allow read: if owns() || resource.data.get("agent", {}).get("id", "") == request.auth.uid || isAdmin() || isSupport();
       function agentConversationUpdate() {
         return signedIn() && resource.data.get('agent', {}).get('id', '') == request.auth.uid
           && request.resource.data.get('agent', {}).get('id', '') == request.auth.uid
