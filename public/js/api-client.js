@@ -37,11 +37,12 @@ export async function apiRequest(path, options = {}) {
     signal, forceRefresh = false, unwrapData = true
   } = options;
   const requestHeaders = new Headers(headers);
+  let authenticatedUser = null;
   if (authenticated) {
-    const user = auth.currentUser;
-    if (!user) throw new ApiError("Sign in is required to continue.", { status: 401, code: "AUTH_REQUIRED" });
+    authenticatedUser = auth.currentUser;
+    if (!authenticatedUser) throw new ApiError("Sign in is required to continue.", { status: 401, code: "AUTH_REQUIRED" });
     try {
-      requestHeaders.set("Authorization", `Bearer ${await user.getIdToken(forceRefresh)}`);
+      requestHeaders.set("Authorization", `Bearer ${await authenticatedUser.getIdToken(forceRefresh)}`);
     } catch {
       throw new ApiError("Your session could not be verified. Please sign in again.", { status: 401, code: "TOKEN_UNAVAILABLE" });
     }
@@ -54,17 +55,31 @@ export async function apiRequest(path, options = {}) {
   }
 
   let response;
+  const url = apiUrl(path);
+  const send = () => fetch(url, {
+    method,
+    headers: requestHeaders,
+    body: requestBody,
+    credentials: "omit",
+    cache: "no-store",
+    signal
+  });
   try {
-    response = await fetch(apiUrl(path), {
-      method,
-      headers: requestHeaders,
-      body: requestBody,
-      credentials: "omit",
-      cache: "no-store",
-      signal
-    });
+    response = await send();
+    // A cached Firebase ID token can expire between app startup and a later listing/media action.
+    // Refresh once on 401, then let the backend's response surface normally if it still rejects the token.
+    if (authenticatedUser && response.status === 401 && !forceRefresh) {
+      let refreshedToken;
+      try { refreshedToken = await authenticatedUser.getIdToken(true); }
+      catch {
+        throw new ApiError("Your session could not be refreshed. Please sign in again.", { status: 401, code: "TOKEN_UNAVAILABLE" });
+      }
+      requestHeaders.set("Authorization", `Bearer ${refreshedToken}`);
+      response = await send();
+    }
   } catch (error) {
     if (error?.name === "AbortError") throw error;
+    if (error instanceof ApiError) throw error;
     throw new ApiError("Faxton could not reach the backend. Check your connection and try again.", { code: "NETWORK_ERROR" });
   }
 
