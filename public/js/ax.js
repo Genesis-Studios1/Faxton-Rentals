@@ -402,7 +402,13 @@ export function pageView(ctx, o) {
           const v = await o.render(loaded, { ctx, root, body: bodyEl, reload: () => load(true), repaint: () => load(false) });
           if (!alive || g !== gen) return;
           bodyEl.innerHTML = v.html || ""; v.mount?.(bodyEl); mountCharts(bodyEl); animateCounts(bodyEl);
-        } catch (e) { if (!alive) return; console.warn("[console]", e?.code || e?.message || e); bodyEl.innerHTML = errorState(o.what || "this page"); }
+        } catch (e) {
+          if (!alive) return;
+          const failure = { page: o.title || "Console page", route: location.hash, code: e?.code || "", message: String(e?.message || e || "").slice(0, 240), at: Date.now() };
+          window.__fxLastPageError = failure;
+          console.error("[Faxton console page load failed]", failure, e);
+          bodyEl.innerHTML = errorState(o.what || "this page");
+        }
       };
       root._axReload = () => { data.invalidate(); load(true); };
       load(false);
