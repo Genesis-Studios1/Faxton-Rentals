@@ -10,7 +10,7 @@ import { getProfile, getSaved, toggleSaved, getOwnerUid, claimOwnership, watchCo
 import * as V from "./views.js";
 import { startTour, tourSeen, resetTour } from "./tour.js";
 import { playSound, setSounds } from "./sound.js";
-import { verifiedPopup, askResidence } from "./onboard.js";
+import { verifiedPopup } from "./onboard.js";
 import { resFields } from "./loc.js";
 import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
@@ -300,17 +300,17 @@ export async function render() {
   // Never start a tour on top of the "Check your email" screen or a legal page; it starts once the account is verified and the real home shows.
   const gated = !!S.user && (G.needsVerify(S.user) || LEGAL_PATHS.includes(path));
   const tk = !S.user || gated ? null : path === "/" ? (S.isAdmin || ROLE_UI[S.role] ? null : "renter") : S.isAdmin && path === "/admin" ? "admin" : ROLE_UI[S.role]?.home === path ? S.role : null;
-  // After the splash, on the home page (or a staff member's dashboard), anyone without an area of residence is asked once.
+  // Residence is collected during post-signup personalization; no second modal is needed.
   const homeish = path === "/" || path === roleHome();
-  if (S.user && S.profile && !S.profile.country && homeish) whenReady(() => {
-    if (S.askingRes || S.profile?.country || !(parse().path === "/" || parse().path === roleHome())) return; S.askingRes = true;
-    askResidence({ required: true }).then(async (r) => { if (!r) { S.askingRes = false; return; } try { const rf = resFields(r); await saveProfile(S.user.uid, rf); S.profile = { ...S.profile, ...rf }; toast("Thanks! Your area of residence is saved."); setTimeout(askNotifications, 800); } catch (e) { toast(friendlyErr(e)); } finally { S.askingRes = false; } });
+  if (S.user && homeish && !G.needsVerify(S.user)) whenReady(async () => {
+    // Keep the optional Google profile-photo prompt independent of residence collection.
+    try {
+      const GP = await import("./gphoto.js");
+      if (S.askingPhoto || !S.user || G.needsVerify(S.user) || !(parse().path === "/" || parse().path === roleHome()) || document.querySelector("dialog[open]") || !GP.shouldOffer(S.user, S.profile)) return setTimeout(askNotifications, 600);
+      S.askingPhoto = true;
+      GP.askGooglePhoto(S, () => { S.askingPhoto = false; render(); setTimeout(askNotifications, 800); });
+    } catch { askNotifications(); }
   });
-  else if (S.user && S.profile && homeish && S.profile.country && !G.needsVerify(S.user)) whenReady(async () => {
-    // Google accounts without a Faxton picture are asked once (never over the splash, the lock, the verify screen or another window).
-    try { const GP = await import("./gphoto.js"); if (S.askingPhoto || !S.user || G.needsVerify(S.user) || !(parse().path === "/" || parse().path === roleHome()) || document.querySelector("dialog[open]") || !GP.shouldOffer(S.user, S.profile)) return setTimeout(askNotifications, 600); S.askingPhoto = true; GP.askGooglePhoto(S, () => { S.askingPhoto = false; render(); setTimeout(askNotifications, 800); }); } catch { askNotifications(); }
-  });
-  else if (S.user && homeish) whenReady(() => setTimeout(askNotifications, 600));
   if (tk && !tourSeen(S.user, tk)) whenReady(() => { if (parse().path === path && S.user && !G.needsVerify(S.user)) startTour(S.user, (S.user.displayName || "").split(" ")[0], tk); });
 }
 const LEGAL_PATHS = ["/terms", "/privacy", "/license"];

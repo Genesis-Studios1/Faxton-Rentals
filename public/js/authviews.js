@@ -5,7 +5,7 @@ import { $, $$, esc, icon, logoMark } from "./ui.js";
 import { GOOGLE, EMAIL_RE, authErr, strength, fieldHtml, fieldError } from "./authkit.js";
 import { ROLE_INFO, detailsFields, residenceFields, checkDetails, verifyPopup, resizePhoto, askResidence, mountResidence } from "./onboard.js";
 import { saveProfile } from "./store.js";
-import { resFields } from "./loc.js";
+import { locFields, mountLoc, resFields } from "./loc.js";
 import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
 import { toBackendOnboardingPayload } from "./api-onboarding-mapper.js";
@@ -285,7 +285,7 @@ const obField = (id, label, opts = {}) => fieldHtml(id, label, opts);
 const obSelect = (id, label, options, required = true) => `<div class="au-f"><label for="${id}">${label}</label><select id="${id}" name="${id}" ${required ? "required" : ""}><option value="">Choose an option</option>${options.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}</select></div>`;
 const obChecks = (name, title, options) => `<fieldset class="obp-types"><legend>${title}</legend><div class="obp-type-grid">${options.map((x) => `<label class="obp-type"><input type="checkbox" name="${name}" value="${esc(x)}"><span>${esc(x)}</span></label>`).join("")}</div></fieldset>`;
 const obLocation = (prefix, title) => `<div class="obp-grid"><div class="au-f"><label for="${prefix}Address">Street address</label><input id="${prefix}Address" name="${prefix}Address" maxlength="200" required autocomplete="street-address" placeholder="Street and area"></div>${obField(prefix + "City", "City / LGA", { ph: "e.g. Lekki", attrs: 'maxlength="80" required' })}${obField(prefix + "State", "State", { ph: "e.g. Lagos", attrs: 'maxlength="80" required' })}</div>`;
-const obReferral = `<section class="obp-section"><h2>How did you hear about Faxton Rentals?</h2><div class="obp-grid"><div class="au-f"><label for="referralSource">Where did you discover us?</label><select id="referralSource" name="referralSource" required><option value="">Choose a source</option>${REFERRAL_SOURCES.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}</select></div>${obField("referralOther", "If other, tell us where", { ph: "Enter the source", req: false, attrs: 'maxlength="120"' })}</div></section>`;
+const obReferral = `<section class="obp-section"><h2>How did you hear about Faxton Rentals?</h2><div class="obp-grid"><div class="au-f"><label for="referralSource">Where did you discover us?</label><select id="referralSource" name="referralSource" required><option value="">Choose a source</option>${REFERRAL_SOURCES.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}</select></div>${obField("referralOther", "If other, tell us where", { ph: "Enter the source", req: false, attrs: 'maxlength="120"' })}</div><div class="obp-residence"><h3>Your area of residence</h3><p class="obp-hint">Tell us where you currently live so we can show you relevant homes. This is separate from your business or property location.</p>${locFields({ style: "au", flow: true, ids: { country: "resCountry", state: "resState", lga: "resLga" } })}</div></section>`;
 
 function setupPanels(role) {
   if (role === "agency") return [
@@ -380,7 +380,15 @@ export function setupPage(ctx) {
     };
     const validatePanel = () => {
       const active = panelsEls[current];
-      const required = $$("[required]", active);
+      if (current === panels.length - 1 && residencePicker) {
+        const residence = residencePicker.commit();
+        if (!residence.country || (residence.country === "Nigeria" && !residence.state) || !residence.lga) {
+          say("Choose your country, state and local government area (LGA) before finishing.");
+          const target = !residence.country ? residencePicker.c.input : residence.country === "Nigeria" && !residence.state ? residencePicker.s.input : residencePicker.l.input;
+          target?.focus(); return false;
+        }
+      }
+      const required = Array.from(active.querySelectorAll("[required]"));
       for (const el of required) {
         if (!el.checkValidity()) { el.reportValidity?.(); el.focus(); say("Please complete the required fields before continuing."); return false; }
       }
@@ -397,6 +405,7 @@ export function setupPage(ctx) {
       type.addEventListener("change", syncBusinessType); syncBusinessType();
     }
     restore();
+    const residencePicker = mountLoc(root, { ids: { country: "resCountry", state: "resState", lga: "resLga" } });
     if (role === "agency") $("#businessType", form)?.dispatchEvent(new Event("change"));
     let draftTimer = 0;
     const queueDraft = () => {
@@ -422,7 +431,9 @@ export function setupPage(ctx) {
       catch { return; }
       const v = allValues();
       if (v.referralSource === "Other" && !String(v.referralOther || "").trim()) { say("Please tell us where you heard about Faxton Rentals."); $("#referralOther", form)?.focus(); return; }
-      const patch = { referralSource: v.referralSource, referralOther: v.referralSource === "Other" ? String(v.referralOther || "").trim() : "", onboarding: { completed: true, step: current, draft: {} } };
+      const residence = residencePicker?.commit() || { country: v.resCountry, state: v.resState, lga: v.resLga, city: v.resLga };
+      const residenceProfile = resFields(residence);
+      const patch = { ...residenceProfile, referralSource: v.referralSource, referralOther: v.referralSource === "Other" ? String(v.referralOther || "").trim() : "", onboarding: { completed: true, step: current, draft: {} } };
       const phone = String(v.phone || "").trim();
       if (phone.replace(/\D/g, "").length < 8) { await saveDraft(0); showStep(0); say("Enter a valid phone number."); $("#phone", form)?.focus(); return; }
       patch.phone = phone;
@@ -453,7 +464,11 @@ export function setupPage(ctx) {
             role,
             name: profile.name || ctx.S.user?.displayName || "",
             phone,
-            location,
+            location: residenceProfile.location || location,
+            country: residenceProfile.country,
+            state: residenceProfile.state,
+            city: residenceProfile.city,
+            lga: residenceProfile.lga,
             ...(role === "agency" ? { agency: patch.agency } : {}),
             ...(role === "agent" ? { agentInfo: patch.agentInfo } : {})
           };
