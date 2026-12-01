@@ -11,6 +11,9 @@ await t("unverified user cannot initiate a call", addDoc(collection(unverified, 
 const r = await addDocSafe(own, call("u2")); async function addDocSafe(db, d) { return addDoc(collection(db, "calls"), d); }
 await t("callee marks delivered", updateDoc(doc(u2, "calls", r.id), { delivered: true }));
 await t("caller can publish its own video source", updateDoc(doc(own, "calls", r.id), { videoCallerSource: "camera" }));
+await t("caller can request a handoff from this device", updateDoc(doc(own, "calls", r.id), { handoffStatus: "requested", handoffByUid: "own", handoffFromDeviceId: "device-a", handoffFromRole: "caller", handoffRequestedAt: Date.now() }));
+await t("same account can accept its own device handoff", updateDoc(doc(own, "calls", r.id), { handoffStatus: "accepted", handoffAcceptedByUid: "own", handoffAcceptedByDeviceId: "device-b", handoffAcceptedAt: Date.now(), answer: null }));
+await t("other participant cannot accept the caller's device handoff", updateDoc(doc(u2, "calls", r.id), { handoffStatus: "accepted", handoffAcceptedByUid: "u2", handoffAcceptedByDeviceId: "device-c", handoffAcceptedAt: Date.now() }), false);
 await t("callee can publish its own video source", updateDoc(doc(u2, "calls", r.id), { videoCalleeSource: "screen" }));
 await t("caller cannot publish the callee video source", updateDoc(doc(own, "calls", r.id), { videoCalleeSource: "camera" }), false);
 await t("callee cannot publish the caller video source", updateDoc(doc(u2, "calls", r.id), { videoCallerSource: "screen" }), false);
