@@ -194,12 +194,12 @@ async function backendOffersPage(ctx, rentalsNav) {
           }
           rows = [...groups.values()].map((group) => toBackendOfferThread(group.application, group.offers, group.listing, group.profile, me)).filter(Boolean);
         } else {
-          const applications = await st.ownerApplications(ctx.S.user);
+          const applications = await (manager ? st.ownerApplications(ctx.S.user) : st.myApplications(ctx.S.user));
           const threads = await Promise.all(applications.map(async (application) => {
             const offers = await st.listRentalOffers(application.id).catch(() => []);
             if (!offers.length) return null;
             const listing = application.l || await st.getListing(application.listingId).catch(() => null) || {};
-            const profile = await st.getPublic(application.uid).catch(() => null);
+            const profile = manager ? await st.getPublic(application.uid).catch(() => null) : null;
             return toBackendOfferThread(application, offers, listing, profile || {}, me);
           }));
           rows = threads.filter(Boolean);
