@@ -3,12 +3,12 @@ importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
 
 firebase.initializeApp({
-  apiKey: "AIzaSyBraCvOGzGiEfmOZPmmi1ceVtkipJeATeE",
-  authDomain: "faxton-rentals.firebaseapp.com",
-  projectId: "faxton-rentals",
-  storageBucket: "faxton-rentals.firebasestorage.app",
-  messagingSenderId: "426381186757",
-  appId: "1:426381186757:web:d543f2b40df35a9dddc2ac"
+  apiKey: "AIzaSyCsF-Ww6ZJOKl9gkyy20kUI00NM6m3MNX4",
+  authDomain: "faxton-rentals-staging.firebaseapp.com",
+  projectId: "faxton-rentals-staging",
+  storageBucket: "faxton-rentals-staging.firebasestorage.app",
+  messagingSenderId: "287549889482",
+  appId: "1:287549889482:web:b6bfdcc9a588fe63b40d33"
 });
 
 const messaging = firebase.messaging();

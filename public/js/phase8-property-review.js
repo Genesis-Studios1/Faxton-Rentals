@@ -1,4 +1,5 @@
 import { $, esc, toast } from "./ui.js";
+import * as AX from "./ax.js";
 import { apiConfigured } from "./api-client.js";
 import { listBackendAdminProperties, setBackendAdminPropertyStatus } from "./api-admin.js";
 
@@ -37,6 +38,7 @@ export function propertyReviewPage(ctx) {
 
   return {
     title: "Property review",
+    ...AX.staffFlags(ctx),
     html: `<main class="rf" style="max-width:1120px;margin:0 auto;padding:24px 16px 48px">
       <span class="rf-eyebrow">Administration</span>
       <h1 class="rf-h1">Property review</h1>

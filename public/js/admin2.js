@@ -24,6 +24,18 @@ const bad = (e) => toast(fe(e), { tone: "bad" });
 const meName = (ctx) => ctx.S.profile?.name || ctx.S.user.displayName || ctx.S.user.email || "Admin";
 const DEF = { archived: false, changeNote: "", status: "pending" };
 const lines = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+const LISTING_FEATURE_OPTIONS = ["Balconies", "Storage rooms", "Study rooms", "Boys' quarters", "Staff quarters", "Dining rooms", "Laundry rooms", "Walk-in closets", "Pantries", "Elevators", "Security posts", "Water tanks", "Generator houses", "Terraces", "Gym rooms"];
+const moneyDigits = (value) => String(value ?? "").replace(/\D/g, "");
+const moneyValue = (value) => Number(moneyDigits(value)) || 0;
+function formatMoneyField(input) {
+  const start = input.selectionStart ?? input.value.length;
+  const before = moneyDigits(input.value.slice(0, start)).length;
+  const digits = moneyDigits(input.value);
+  input.value = digits ? Number(digits).toLocaleString("en-NG") : "";
+  let pos = 0, seen = 0;
+  while (pos < input.value.length && seen < before) { if (/\d/.test(input.value[pos])) seen++; pos++; }
+  input.setSelectionRange(pos, pos);
+}
 const naira = fmt.naira;
 
 // Write a change, keep the previous values in memory and offer Undo.
@@ -153,7 +165,7 @@ async function addListingDialog(ctx, ls, list) {
     ${locFields({ style: "ax", flow: true, ids: { country: "nlCountry", state: "nlState", lga: "nlLga" }, area: { id: "nlArea", name: "area", label: "Area / neighbourhood", ph: "e.g. Lekki Phase 1" }, cityId: "nlCity" })}
     <label class="ax-field full"><span>Full street address <small>Private — not shown publicly</small></span><input class="ax-input" name="streetAddress" maxlength="240" placeholder="House number, street name and estate"></label>
     <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px"><button type="button" class="ax-btn" id="nlLoc">${I("mapPin", 16)}<span>Set location on map</span></button><span class="ax-muted" id="nlLocT">Not set yet</span></div></div>
-    <label class="ax-field"><span>Yearly rent (₦)</span><input class="ax-input" name="price" type="number" min="0" inputmode="numeric" required></label>
+    <label class="ax-field"><span>Yearly rent (₦)</span><input class="ax-input" name="price" type="text" inputmode="numeric" autocomplete="off" data-money required placeholder="e.g. 2,500,000"></label>
     <label class="ax-field"><span>Property type</span><select class="ax-input" name="type"><option>Apartment</option><option>House</option><option>Duplex</option><option>Studio</option><option>Shortlet</option></select></label>
     <label class="ax-field"><span>House structure</span><select class="ax-input" name="buildingType" id="nlBuildingType"><option value="Bungalow">Bungalow</option><option value="Storey building">Storey building</option><option value="Other">Other</option></select></label>
     <div class="ax-field full" id="nlStoryFields" hidden><span>Building location</span><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
@@ -165,7 +177,7 @@ async function addListingDialog(ctx, ls, list) {
     ${apiConfigured() ? `<div class="ax-field full nl-owner-note"><span class="ax-lbl">Listing owner</span><p class="ax-muted">This admin-created listing will be assigned to your Faxton account. To list on behalf of another property owner, use an authorised agent account or ask the owner to submit it.</p></div>` : `<label class="ax-field full"><span>Listed by</span><select class="ax-input" name="agent">${agents.map((u) => `<option value="${esc(u.id)}" ${u.id === me ? "selected" : ""}>${esc(u.name || u.email)}${u.id === me ? " (me)" : ""} · ${esc(ROLE_LABEL[roleOf(ctx, u)] || "")}</option>`).join("") || `<option value="${esc(me)}">${esc(meName(ctx))} (me)</option>`}</select></label>` }
     <label class="ax-field full"><span>Description</span><textarea class="ax-input" name="desc" rows="3" maxlength="800"></textarea></label>
     <div class="ax-field full nl-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
-      <strong class="nl-section-title">${I("checkc", 17)}<span>Property features</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Enter how many of each feature the property has. You can add your own too.</small>
+      <strong class="nl-section-title">${I("checkc", 17)}<span>Property features</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Enter the quantity for each feature and choose from the available feature list.</small>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
         <label><span class="ax-lbl">Kitchens</span><input class="ax-input" name="kitchens" type="number" min="0" max="99" value="1"></label>
         <label><span class="ax-lbl">Parlours / living rooms</span><input class="ax-input" name="parlours" type="number" min="0" max="99" value="1"></label>
@@ -177,9 +189,23 @@ async function addListingDialog(ctx, ls, list) {
       <button type="button" class="ax-btn" id="nlAddFeature" style="margin-top:10px">${I("plus", 16)}<span>Add another feature</span></button>
     </div>
     <div class="ax-field full nl-section nl-media-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
-      <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Upload up to 30 photos (10 MB each), plus one MP4 or WebM video longer than 1 minute 30 seconds (up to 250 MB).</small>
-      <label class="ax-lbl" for="nlPhotoFiles">Upload photos</label><input class="ax-input" type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple>
-      <label class="ax-lbl" for="nlVideoFile" style="margin-top:10px">Upload one property video</label><input class="ax-input" type="file" id="nlVideoFile" accept="video/mp4,video/webm">
+      <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Add clear photos of the rooms and exterior. You can upload up to 30 photos (10 MB each) and one MP4 or WebM video longer than 1 minute 30 seconds.</small>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong, var(--ax-border));border-radius:10px;background:var(--ax-surface-2, transparent)">
+          <b>Property photos</b><small class="ax-muted">JPG, PNG or WebP · Up to 30 photos</small>
+          <input type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <button type="button" class="ax-btn" id="nlChoosePhotos">${I("img",16)}<span>Choose photos</span></button>
+          <span class="ax-muted" id="nlPhotoNames" aria-live="polite">No photos selected</span>
+          <div id="nlPhotoPreview" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </section>
+        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong, var(--ax-border));border-radius:10px;background:var(--ax-surface-2, transparent)">
+          <b>Property video</b><small class="ax-muted">MP4 or WebM · Up to 250 MB</small>
+          <input type="file" id="nlVideoFile" accept="video/mp4,video/webm" hidden>
+          <button type="button" class="ax-btn" id="nlChooseVideo">${I("video",16)}<span>Choose video</span></button>
+          <span class="ax-muted" id="nlVideoName" aria-live="polite">No video selected</span>
+          <small class="ax-muted">The video must be longer than 1 minute 30 seconds.</small>
+        </section>
+      </div>
       <p class="ax-muted" id="nlUploadStatus" aria-live="polite"></p>
     </div>
     <p class="ax-err full" role="alert" id="nle"></p></form>`, footer: `${btn("Cancel", { attrs: "data-x" })}${btn("Create listing", { v: "primary", attrs: "data-ok" })}` });
@@ -194,14 +220,37 @@ async function addListingDialog(ctx, ls, list) {
     if (pin) { where = pin; $("#nlLocT", d.el).textContent = "Saved (" + pin.lat.toFixed(4) + ", " + pin.lng.toFixed(4) + ")"; }
   });
   const form = $("#nl", d.el), structure = $("#nlBuildingType", d.el), storyFields = $("#nlStoryFields", d.el);
+  const rentInput = $("[data-money]", form); rentInput.addEventListener("input", () => formatMoneyField(rentInput));
+  const photoInput = $("#nlPhotoFiles", form), videoInput = $("#nlVideoFile", form);
+  const photoNames = $("#nlPhotoNames", form), photoPreview = $("#nlPhotoPreview", form), videoName = $("#nlVideoName", form);
+  let previewUrls = [];
+  const clearPreviewUrls = () => { previewUrls.forEach((url) => URL.revokeObjectURL(url)); previewUrls = []; };
+  $("#nlChoosePhotos", form).onclick = () => photoInput.click();
+  $("#nlChooseVideo", form).onclick = () => videoInput.click();
+  photoInput.addEventListener("change", () => {
+    clearPreviewUrls();
+    const files = [...(photoInput.files || [])];
+    photoNames.textContent = files.length ? files.length + " photo" + (files.length === 1 ? "" : "s") + " selected" : "No photos selected";
+    photoNames.title = files.map((file) => file.name).join(", ");
+    photoPreview.innerHTML = files.slice(0, 8).map((file) => {
+      const url = URL.createObjectURL(file); previewUrls.push(url);
+      return `<img src="${url}" alt="${esc(file.name)}" title="${esc(file.name)}" style="width:54px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--ax-border)">`;
+    }).join("") + (files.length > 8 ? `<span class="ax-muted" style="align-self:center">+${files.length - 8} more</span>` : "");
+  });
+  videoInput.addEventListener("change", () => {
+    const file = videoInput.files?.[0];
+    videoName.textContent = file ? file.name + " · " + (file.size / 1048576).toFixed(1) + " MB" : "No video selected";
+    videoName.title = file?.name || "";
+  });
+  d.el.addEventListener("close", clearPreviewUrls, { once: true });
   const syncStructure = () => { storyFields.hidden = structure.value !== "Storey building"; };
   structure.addEventListener("change", syncStructure); syncStructure();
   $("#nlAddFeature", d.el).addEventListener("click", () => {
     const wrap = $("#nlCustomFeatures", d.el);
-    if (wrap.children.length >= 20) return toast("You can add up to 20 custom features.", { tone: "bad" });
+    if (wrap.children.length >= 20) return toast("You can add up to 20 additional features.", { tone: "bad" });
     const row = document.createElement("div"); row.className = "nl-feature-row";
     row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:8px;align-items:end";
-    row.innerHTML = `<label><span class="ax-lbl">Feature name</span><input class="ax-input" maxlength="40" data-feature-name placeholder="e.g. Balconies"></label><label><span class="ax-lbl">Quantity</span><input class="ax-input" data-feature-count type="number" min="1" max="99" value="1"></label><button type="button" class="ax-btn" data-remove-feature aria-label="Remove feature">Remove</button>`;
+    row.innerHTML = `<label><span class="ax-lbl">Feature</span><select class="ax-input" data-feature-name required><option value="">Choose a feature</option>${LISTING_FEATURE_OPTIONS.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join("")}</select></label><label><span class="ax-lbl">Quantity</span><input class="ax-input" data-feature-count type="number" min="1" max="99" value="1"></label><button type="button" class="ax-btn" data-remove-feature aria-label="Remove feature">Remove</button>`;
     wrap.append(row);
   });
   $("#nlCustomFeatures", d.el).addEventListener("click", (e) => { if (e.target.closest("[data-remove-feature]")) e.target.closest(".nl-feature-row").remove(); });
@@ -211,7 +260,8 @@ async function addListingDialog(ctx, ls, list) {
     err.textContent = ""; const im = lines(f.im), vd = lines(f.vd), P = listingLoc(L, f.area);
     if (!f.title?.trim()) return (err.textContent = "Add a title.");
     { const m = listingLocError(L, f.area); if (m) return (err.textContent = m); }
-    if (!(+f.price > 0)) return (err.textContent = "Enter the yearly rent in naira.");
+    const priceAmount = moneyValue(f.price);
+    if (!(priceAmount > 0)) return (err.textContent = "Enter the yearly rent in naira.");
     if (!photoFiles.length) return (err.textContent = "Upload at least one property photo.");
     if (im.some((u) => !/^https:\/\//.test(u)) || vd.some((u) => !/^https:\/\//.test(u))) return (err.textContent = "Photo and video links must start with https://");
     const invalid = validateListingMedia(photoFiles, videoFiles, im.length, vd.length);
@@ -242,7 +292,7 @@ async function addListingDialog(ctx, ls, list) {
             title: f.title.trim(), description: f.desc.trim(), ...P,
             addressLine: String(f.streetAddress).trim(), latitude: where?.lat ?? null, longitude: where?.lng ?? null,
             propertyType, propertySubtype: f.type, listingMode: f.type === "Shortlet" ? "shortlet" : "long_term",
-            priceAmount: +f.price, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
+            priceAmount, pricePeriod: "yearly", currency: "NGN", beds: +f.beds || 0, baths: +f.baths || 0,
             buildingType: f.buildingType, parking: +f.parking || 0, amenities: [], features
           });
           backendPropertyId = property.id;
@@ -270,7 +320,7 @@ async function addListingDialog(ctx, ls, list) {
       }
       if (photoFiles.length || videoFiles.length) throw new Error("Direct uploads require the Faxton backend to be configured. Please try again later.");
       const images = im, videos = vd;
-      const doc = { id, title: f.title.trim(), ...P, price: +f.price, beds: Math.max(0, +f.beds || 0), baths: Math.max(0, +f.baths || 0), sqm: 0, type: f.type, buildingType: f.buildingType, ...(f.buildingType === "Storey building" ? { floorNumber: +f.floorNumber, ...(f.roomNumber.trim() ? { roomNumber: f.roomNumber.trim() } : {}) } : {}), desc: f.desc.trim(), status: "active", service: 0, deposit: 0, lat: where?.lat ?? null, lng: where?.lng ?? null, images, thumb: images[0] || "", videos, mediaItems: [], features, amenities: features.map((x) => x.name), parking: +f.parking || 0, ...(self ? {} : { ownerUid: u.id }), agent: { id: self ? me : u.id, name, avatar: photo, photo } };
+      const doc = { id, title: f.title.trim(), ...P, price: priceAmount, beds: Math.max(0, +f.beds || 0), baths: Math.max(0, +f.baths || 0), sqm: 0, type: f.type, buildingType: f.buildingType, ...(f.buildingType === "Storey building" ? { floorNumber: +f.floorNumber, ...(f.roomNumber.trim() ? { roomNumber: f.roomNumber.trim() } : {}) } : {}), desc: f.desc.trim(), status: "active", service: 0, deposit: 0, lat: where?.lat ?? null, lng: where?.lng ?? null, images, thumb: images[0] || "", videos, mediaItems: [], features, amenities: features.map((x) => x.name), parking: +f.parking || 0, ...(self ? {} : { ownerUid: u.id }), agent: { id: self ? me : u.id, name, avatar: photo, photo } };
       await st.createListing(doc);
       ls.unshift({ ...doc, createdAt: { seconds: Math.floor(Date.now() / 1000) } }); changed(); list.repaint(); d.close(); toast("Listing created.");
     } catch (x) {
@@ -516,7 +566,7 @@ async function resolveSos(ctx, v, api) {
 function callTo(ctx, uid, name, title) { if (!uid) return toast("We don’t have an account to call for this person.", { tone: "bad" }); CALLS.startCall(ctx, { to: uid, toName: name || "User", kind: "voice", title: title || "Faxton team" }); }
 function viewingDrawer(ctx, v, api) {
   const s = v.sos, open = sosOpen(v), t = v.trusted, when = whenOf(v), loc = s?.lat != null && s?.lng != null ? `https://www.google.com/maps?q=${s.lat},${s.lng}` : "";
-  const body = `${s ? `<div class="ax-safety" ${open ? 'role="alert"' : 'style="background:var(--ax-surface-2);color:var(--ax-text);border:1px solid var(--ax-border)"'}><b>${I("alert", 18)} ${open ? "Safety alert raised" : "Safety alert resolved"}</b><p>Raised ${esc(fmt.dateTime(s.at))}${s.kind ? ` · ${esc(s.kind)}` : ""}${s.resolvedAt ? ` · Resolved by ${esc(s.resolvedBy || "the team")} on ${esc(fmt.dateTime(s.resolvedAt))}` : ""}</p>
+  const body = `${s ? `<div class="ax-safety" ${open ? 'role="alert"' : 'style="background:var(--ax-surface-2, transparent);color:var(--ax-text);border:1px solid var(--ax-border)"'}><b>${I("alert", 18)} ${open ? "Safety alert raised" : "Safety alert resolved"}</b><p>Raised ${esc(fmt.dateTime(s.at))}${s.kind ? ` · ${esc(s.kind)}` : ""}${s.resolvedAt ? ` · Resolved by ${esc(s.resolvedBy || "the team")} on ${esc(fmt.dateTime(s.resolvedAt))}` : ""}</p>
       ${t ? `<p>Trusted contact: <b>${esc(t.name)}</b> ${esc(t.phone || "")}</p>` : ""}${loc ? `<p><a class="ax-ext" href="${esc(loc)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Open location on the map ${I("ext", 14)}</a></p>` : ""}
       ${open ? `<div class="ax-row">${btn("Call renter", { size: "sm", ic: "phone", attrs: "data-callr" })}${btn("Call agent", { size: "sm", ic: "phone", attrs: "data-calla" })}${btn("Mark resolved", { v: "primary", size: "sm", ic: "check", attrs: "data-resolve" })}</div><p style="font-size:12px">In an emergency call ${esc(VS.EMERGENCY_NUMBER)}, Nigeria’s emergency number.</p>` : ""}</div>` : ""}
     ${section("Viewing", dl([["Property", esc(v.title)], ["Area", esc(v.area)], ["When", `${esc(isNaN(when) ? String(v.when) : when.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}, ${esc(v.slot || "")}`], ["Tour", esc(v.tour || "In-person tour")], ["Status", `<button type="button" class="ax-chipbtn" data-status>${chipFor("viewing", v.status)}${I("chevD", 14)}</button>`]]))}
