@@ -90,6 +90,7 @@ export async function route(ctx) {
 
 // ---------- bookings / payments ----------
 async function bookings(ctx) {
+  try {
   const [PG, VS] = await Promise.all([import("./pages.js"), import("./viewsafe.js")]);
   let v;
   try { v = await st.myViewings(ctx.S.user); }
@@ -115,6 +116,15 @@ async function bookings(ctx) {
       const wire = () => { VS.mountViewings(root, ctx, v, redraw); $$("[data-vt]", root).forEach((b) => (b.onclick = () => { tab = b.dataset.vt; redraw(); })); };
       wire(); VS.watchOverdue(ctx, () => v, redraw);
     } };
+}
+  } catch (error) {
+    console.warn("[Faxton viewings] Viewings page failed while rendering.", error);
+    return {
+      title: "Viewings",
+      html: `<div class="rf rf-in"><header class="rf-ph"><div><span class="rf-eyebrow">My rentals</span><h1 class="rf-h1">Viewings</h1><p class="rf-sub">Your scheduled and past viewings.</p></div></header><section class="rf-card" role="alert" style="padding:24px"><h2>We couldn’t display your viewings</h2><p class="rf-sub">Your renter account does not need admin access. Please try loading this page again.</p><button class="btn primary" type="button" data-retry-viewings>Try again</button></section></div>`,
+      mount(root) { const retry = $("[data-retry-viewings]", root); if (retry) retry.onclick = () => ctx.go("#/bookings"); }
+    };
+  }
 }
 async function payments(ctx) {
   const a = await st.myApplications(ctx.S.user);
