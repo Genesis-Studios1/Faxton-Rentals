@@ -28,7 +28,7 @@ const money = (amount, currency, period) => {
 
 export function propertyReviewPage(ctx) {
   if (!ctx.S.isAdmin) return {
-    title: "Property review",
+    title: "Listings",
     html: '<main class="rf" style="max-width:760px;margin:0 auto;padding:24px 16px"><h1 class="rf-h1">Admin access required</h1><p class="rf-sub">You do not have permission to moderate property listings.</p></main>'
   };
   if (!apiConfigured()) return {
@@ -37,26 +37,22 @@ export function propertyReviewPage(ctx) {
   };
 
   return {
-    title: "Property review",
+    title: "Listings",
     ...AX.staffFlags(ctx),
-    html: `<main class="rf" style="max-width:1120px;margin:0 auto;padding:24px 16px 48px">
-      <span class="rf-eyebrow">Administration</span>
-      <h1 class="rf-h1">Property review</h1>
-      <p class="rf-sub">Review listings stored in the Faxton backend. Changes here affect backend records only; the current Firestore listing workflow is unchanged.</p>
-      <p class="rf-muted" style="margin:10px 0 18px">The current moderation API supports publish, pause and archive. It does not yet record a reasoned property-moderation audit entry, restore archived listings or return listing photos in this queue.</p>
+    html: `${AX.pageHead({ eyebrow: "Marketplace", title: "Listings", sub: "Review and manage listings submitted to Faxton Rentals." })}<main class="rf" style="max-width:1120px;margin:0 auto;padding:0 16px 48px">
       <section class="rf-card" style="padding:16px;margin:18px 0">
         <form id="propertyFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
           <label style="display:grid;gap:6px">Listing status
             <select class="ax-input" name="status">
-              <option value="">All statuses</option><option value="pending_review">Pending review</option><option value="draft">Draft</option><option value="published">Published</option><option value="paused">Paused</option><option value="archived">Archived</option>
+              <option value="pending_review" selected>Pending review</option><option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="paused">Paused</option><option value="archived">Archived</option>
             </select>
           </label>
           <button class="btn primary" type="submit">Apply filter</button>
-          <a class="btn" href="#/admin/listings">Open existing listings</a>
+          <button class="btn" id="addAdminListing" type="button">Add listing</button>
         </form>
       </section>
       <section aria-labelledby="propertyRowsHeading">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 class="rf-h2" id="propertyRowsHeading">Backend listings</h2><span class="rf-muted" id="propertyPageLabel"></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 class="rf-h2" id="propertyRowsHeading">Listings awaiting review</h2><span class="rf-muted" id="propertyPageLabel"></span></div>
         <div id="propertyRows" aria-live="polite"><article class="rf-card" style="padding:16px">Loading listings…</article></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin:12px 0"><button class="btn" id="propertyPrev" type="button" disabled>Previous</button><button class="btn" id="propertyNext" type="button" disabled>Next</button></div>
       </section>
@@ -64,6 +60,7 @@ export function propertyReviewPage(ctx) {
     async mount(root) {
       const filters = $("#propertyFilters", root), rows = $("#propertyRows", root);
       const pageLabel = $("#propertyPageLabel", root), prev = $("#propertyPrev", root), next = $("#propertyNext", root);
+      const addButton = $("#addAdminListing", root);
       let offset = 0, currentProperties = [], loading = false, actionBusy = false;
       const limit = 20;
       const render = () => {
@@ -120,6 +117,12 @@ export function propertyReviewPage(ctx) {
         }
       };
       filters.addEventListener("submit", (event) => { event.preventDefault(); offset = 0; load(); });
+      addButton?.addEventListener("click", async () => {
+        addButton.disabled = true;
+        try { const adminModule = await import("./admin2.js"); await adminModule.openAdminAddListing(ctx, load); }
+        catch (error) { toast(errorText(error), { tone: "bad" }); }
+        finally { addButton.disabled = false; }
+      });
       prev.addEventListener("click", () => { offset = Math.max(0, offset - limit); load(); });
       next.addEventListener("click", () => { offset += limit; load(); });
       rows.addEventListener("click", async (event) => {
