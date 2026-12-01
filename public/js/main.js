@@ -765,12 +765,25 @@ async function refreshAuthState(u) {
   PRES.stop(false);
   if (u) PRES.start(u.uid, { shows: () => S.profile?.privacy?.showOnline !== false, wanted: () => S.hasConvs || S.isAdmin || S.role === "support" });
   let firstConv = true;
+  let previousConvMessages = new Map();
   if (u) S.unsubConvs = watchConversations(u, (c) => {
     // A conversation that is open and on screen is being read right now: it never counts as unread and never pings.
     const open = document.visibilityState === "visible" ? S.openChat : "";
     const has = c.length > 0; if (has !== S.hasConvs) { S.hasConvs = has; PRES.refresh(); }
     PRES.ackDelivery(c, "u");
-    const n = c.filter((x) => x.unread && x.id !== open).length; const wasFirst = firstConv; firstConv = false; if (n === S.unread) return; if (n > S.unread) { sysNotify("New message", "You have a new message on Faxton Rentals."); if (!wasFirst) playSound("message"); } S.unread = n;
+    const freshMessages = wasFirst ? [] : c.filter((x) => {
+      const stamp = (x.lastAt?.seconds || 0) + "." + (x.lastAt?.nanoseconds || 0);
+      return x.lastBy === "s" && previousConvMessages.get(x.id) !== stamp && x.id !== open;
+    });
+    previousConvMessages = new Map(c.map((x) => [x.id, (x.lastAt?.seconds || 0) + "." + (x.lastAt?.nanoseconds || 0)]));
+    const n = c.filter((x) => x.unread && x.id !== open).length;
+    if (freshMessages.length) {
+      const count = freshMessages.length;
+      sysNotify("New message", count === 1 ? "You have a new message on Faxton Rentals." : `You have ${count} new messages on Faxton Rentals.`);
+      playSound("message");
+    }
+    if (n === S.unread) return;
+    S.unread = n;
     $$("[data-unread]").forEach((b) => { b.textContent = unreadTxt(n); b.hidden = !n; });
   });
 }
