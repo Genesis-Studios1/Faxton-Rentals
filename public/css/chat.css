@@ -636,8 +636,8 @@ body:has(.cs-ov:not(.min)) #toast{bottom:auto;top:calc(60px + env(safe-area-inse
   .cs-ov .cs-b em{display:block;font-size:12px;white-space:nowrap;text-align:center}
   .cs-ov .cs-ic{width:58px;height:58px}
   .cs-ov .cs-bsep{display:none}
-  .cs-ov #clMute{order:1}.cs-ov #clCam{order:2}.cs-ov #clRecB{order:3}.cs-ov #clShare{order:4}
-  .cs-ov #clEnd{order:5;flex:0 0 100%}
+   .cs-ov #clMute{order:1}.cs-ov #clCam{order:2}.cs-ov #clSpeaker{order:3}.cs-ov #clRecB{order:4}.cs-ov #clShare{order:5}
+   .cs-ov #clEnd{order:6;flex:0 0 100%}
   .cs-ov .cs-b.end .cs-ic{width:64px;height:64px}
   .cs-ov .cl-pip{right:12px;top:10px;bottom:auto;width:92px;aspect-ratio:3/4;border-radius:12px}
   .cs-ov.min{left:8px;right:8px}
