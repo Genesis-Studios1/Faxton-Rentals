@@ -63,8 +63,25 @@ document.addEventListener("click", (e) => { if (e.target.closest?.("[data-fx-ret
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   let reloading = false, prompted = false;
   const offer = (reg) => {
-    if (prompted || !reg.waiting) return; prompted = true;
-    say("A new version is ready.", { action: "Reload", kind: "ok", ms: 0, key: "update", onAction: () => { reloading = true; reg.waiting.postMessage({ type: "SKIP_WAITING" }); setTimeout(() => location.reload(), 1500); } });
+    const waiting = reg.waiting;
+    if (prompted || !waiting) return;
+    // Show the update notice once per tab session. If a reload happens before
+    // the waiting worker activates, finish the update quietly on the next load.
+    const key = "faxton-sw-update:" + reg.scope;
+    let alreadyPrompted = false;
+    try { alreadyPrompted = sessionStorage.getItem(key) === "1"; } catch {}
+    if (alreadyPrompted) {
+      reloading = true;
+      try { waiting.postMessage({ type: "SKIP_WAITING" }); } catch { reloading = false; }
+      return;
+    }
+    try { sessionStorage.setItem(key, "1"); } catch {}
+    prompted = true;
+    say("A new version is ready.", { action: "Reload", kind: "ok", ms: 0, key: "update", onAction: () => {
+      reloading = true;
+      try { waiting.postMessage({ type: "SKIP_WAITING" }); } catch { reloading = false; }
+      setTimeout(() => { if (reloading) location.reload(); }, 2500);
+    } });
   };
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloading) location.reload(); });
   const start = async () => {
