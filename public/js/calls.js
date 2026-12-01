@@ -192,15 +192,31 @@ function run({ id, me, role, kind, other, offer }) {
     if (!remote.getTracks().includes(e.track)) remote.addTrack(e.track);
     if (e.track.kind === "audio") {
       if (!remoteAudioStream.getTracks().includes(e.track)) remoteAudioStream.addTrack(e.track);
+      remoteAudio.autoplay = true;
+      remoteAudio.muted = false;
+      remoteAudio.volume = 1;
+      remoteAudio.playsInline = true;
       remoteAudio.srcObject = remoteAudioStream;
-      remoteAudio.play?.().catch(() => {});
+      const playRemoteAudio = () => remoteAudio.play?.().catch((err) => {
+        console.warn("[Faxton call] Remote audio playback was blocked; waiting for a user gesture.", err?.name || err);
+      });
+      void playRemoteAudio();
+      const retryAudio = () => { void playRemoteAudio(); };
+      ["pointerdown", "touchend", "keydown"].forEach((eventName) => ov.addEventListener(eventName, retryAudio, { once: true, passive: true }));
+      e.track.onunmute = playRemoteAudio;
       e.track.onended = () => { try { remoteAudioStream.removeTrack(e.track); remote.removeTrack(e.track); } catch {} };
       return;
     }
     if (e.track.kind === "video") {
       if (!remoteVideoStream.getTracks().includes(e.track)) remoteVideoStream.addTrack(e.track);
+      remoteV.autoplay = true;
+      remoteV.playsInline = true;
+      remoteV.muted = true;
       remoteV.srcObject = remoteVideoStream;
-      e.track.onunmute = () => { checkVideo(); remoteV.play?.().catch(() => {}); };
+      e.track.onunmute = () => {
+        checkVideo();
+        remoteV.play?.().catch((err) => console.warn("[Faxton call] Remote video playback was blocked.", err?.name || err));
+      };
       e.track.onmute = checkVideo;
       e.track.onended = () => { try { remoteVideoStream.removeTrack(e.track); remote.removeTrack(e.track); } catch {} checkVideo(); };
       remoteV.play?.().catch(() => {});
@@ -340,7 +356,26 @@ function run({ id, me, role, kind, other, offer }) {
   [el("clSpeaker"), el("clSpeaker2")].filter(Boolean).forEach((b) => { b.onclick = chooseSpeaker; });
 
   // ---- controls ----
-  el("clMute").onclick = () => { const t = mic?.getAudioTracks()[0]; if (!t) return; t.enabled = !t.enabled; el("clMute").setAttribute("aria-pressed", String(!t.enabled)); el("clMute2").setAttribute("aria-pressed", String(!t.enabled)); el("clMute").querySelector("em").textContent = t.enabled ? "Mute" : "Unmute"; patchCall(id, { [isCaller ? "mutedCaller" : "mutedCallee"]: !t.enabled }); };
+  const paintMute = (muted) => {
+    const main = el("clMute"), mini = el("clMute2");
+    [main, mini].forEach((b) => {
+      b.setAttribute("aria-pressed", String(muted));
+      b.setAttribute("aria-label", muted ? "Unmute microphone" : "Mute microphone");
+    });
+    main.querySelector(".cs-ic").innerHTML = icon(muted ? "mic-off" : "mic", 26);
+    main.querySelector("em").textContent = muted ? "Unmute" : "Mute";
+    mini.innerHTML = icon(muted ? "mic-off" : "mic", 20);
+    mini.title = muted ? "Unmute microphone" : "Mute microphone";
+  };
+  let locallyMuted = false;
+  el("clMute").onclick = () => {
+    const tracks = mic?.getAudioTracks() || [];
+    if (!tracks.length) return;
+    locallyMuted = !tracks[0].enabled;
+    tracks.forEach((t) => { t.enabled = !locallyMuted; });
+    paintMute(locallyMuted);
+    void patchCall(id, { [isCaller ? "mutedCaller" : "mutedCallee"]: locallyMuted });
+  };
   el("clCam").onclick = async () => {
     try { if (!cam) { await useCamera(); return; } cam.enabled = !cam.enabled; if (!screen) { await vtx.sender.replaceTrack(cam.enabled ? cam : null); setPreview(cam.enabled ? cam : null); } syncLocal(); } catch (e) { toast(camMsg(e).replace(" This will be a voice call.", "").replace(", so this will be a voice call", "")); }
   };
@@ -411,7 +446,9 @@ function run({ id, me, role, kind, other, offer }) {
   const onDoc = (c) => {
     if (!c || closing) return;
     const theirs = isCaller ? c.recCallee : c.recCaller; if (theirs && !theirRec) toast("The other person started recording this call."); theirRec = !!theirs; showRec(!!(c.recCaller || c.recCallee));
-    const peerMuted = isCaller ? c.mutedCallee === true : c.mutedCaller === true; el("clPeerMute").hidden = !peerMuted;
+    const peerMuted = isCaller ? c.mutedCallee === true : c.mutedCaller === true;
+    el("clPeerMute").hidden = !peerMuted;
+    el("clPeerMute").textContent = peerMuted ? "Other caller is muted" : "";
     if (isCaller && c.delivered && !c.answer && !startedAt && !pc.remoteDescription) say("Ringing…");
     if (isCaller && c.answer) quiet();
     if (isCaller && c.answer && c.answer.sdp !== appliedAnswerSdp) {
