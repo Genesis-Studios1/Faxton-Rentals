@@ -1,5 +1,6 @@
 import { $, esc, toast } from "./ui.js";
 import { apiConfigured } from "./api-client.js";
+import * as AX from "./ax.js";
 import { listBackendAdminUsers, setBackendAdminUserStatus, listBackendAdminAuditLogs } from "./api-admin.js";
 
 const date = (value) => {
@@ -12,21 +13,19 @@ const title = (value) => String(value || "").replaceAll("_", " ").replace(/\b\w/
 const statusPill = (status) => {
   const good = status === "active";
   const closed = status === "closed";
-  return `<span class="rf-pill ${good ? "ok" : closed ? "bad" : "warn"}"><i></i>${closed ? "Closed" : good ? "Active" : "Suspended"}</span>`;
+  return AX.chip(good ? "ok" : closed ? "bad" : "warn", closed ? "Closed" : good ? "Active" : "Suspended");
 };
 const message = (value) => String(value || "Something went wrong. Please try again.");
 
 export function accountReviewPage(ctx) {
-  if (!ctx.S.isAdmin) return { title: "Account review", html: '<div class="rf" style="max-width:760px;margin:0 auto;padding:24px 16px"><h1 class="rf-h1">Admin access required</h1><p class="rf-sub">You do not have permission to review account status.</p></div>' };
-  if (!apiConfigured()) return { title: "Account review", html: '<div class="rf" style="max-width:900px;margin:0 auto;padding:24px 16px"><h1 class="rf-h1">Account review</h1><p class="rf-sub">Connect the Faxton backend to this build to use audited account moderation.</p></div>' };
+  if (!ctx.S.isAdmin) return { title: "Account review", ...AX.staffFlags(ctx), html: AX.pageHead({ eyebrow: "Administration", title: "Account review", sub: "You do not have permission to review account status." }) };
+  if (!apiConfigured()) return { title: "Account review", ...AX.staffFlags(ctx), html: AX.pageHead({ eyebrow: "Administration", title: "Account review", sub: "Connect the Faxton backend to use audited account moderation." }) };
 
   return {
     title: "Account review",
-    html: `<main class="rf" style="max-width:1120px;margin:0 auto;padding:24px 16px 48px">
-      <span class="rf-eyebrow">Administration</span>
-      <h1 class="rf-h1">Account review</h1>
-      <p class="rf-sub">Review account status and see an audit trail of every suspension or reactivation. Each change requires a reason.</p>
-      <section class="rf-card" style="padding:16px;margin:18px 0">
+    ...AX.staffFlags(ctx),
+    html: `${AX.pageHead({ eyebrow: "Administration", title: "Account review", sub: "Review account status and audit every suspension or reactivation. Each change requires a reason." })}<main class="rf ax-body" style="max-width:1120px;margin:0 auto;padding:0 16px 48px">
+      <section class="ax-card" style="padding:16px;margin:18px 0">
         <form id="accountFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
           <label style="display:grid;gap:6px">Search accounts<input class="ax-input" name="search" type="search" maxlength="120" placeholder="Name or email"></label>
           <label style="display:grid;gap:6px">Role<select class="ax-input" name="role"><option value="">All roles</option><option>renter</option><option>landlord</option><option>agent</option><option>agency</option><option>support</option><option>admin</option><option>owner</option></select></label>
@@ -35,7 +34,7 @@ export function accountReviewPage(ctx) {
         </form>
       </section>
       <section aria-labelledby="accountResultsHeading">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 class="rf-h2" id="accountResultsHeading">Accounts</h2><span class="rf-muted" id="accountPageLabel"></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 class="ax-h2" id="accountResultsHeading">Accounts</h2><span class="ax-muted" id="accountPageLabel"></span></div>
         <div id="accountRows" aria-live="polite">${'<article class="rf-card" style="padding:16px">Loading accounts…</article>'}</div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin:12px 0"><button class="btn" id="accountPrev" type="button" disabled>Previous</button><button class="btn" id="accountNext" type="button" disabled>Next</button></div>
       </section>
