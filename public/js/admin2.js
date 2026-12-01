@@ -189,9 +189,23 @@ async function addListingDialog(ctx, ls, list) {
       <button type="button" class="ax-btn" id="nlAddFeature" style="margin-top:10px">${I("plus", 16)}<span>Add another feature</span></button>
     </div>
     <div class="ax-field full nl-section nl-media-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
-      <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Upload up to 30 photos (10 MB each), plus one MP4 or WebM video longer than 1 minute 30 seconds (up to 250 MB).</small>
-      <label class="ax-lbl" for="nlPhotoFiles">Upload photos</label><input class="ax-input" type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple>
-      <label class="ax-lbl" for="nlVideoFile" style="margin-top:10px">Upload one property video</label><input class="ax-input" type="file" id="nlVideoFile" accept="video/mp4,video/webm">
+      <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Add clear photos of the rooms and exterior. You can upload up to 30 photos (10 MB each) and one MP4 or WebM video longer than 1 minute 30 seconds.</small>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong);border-radius:10px;background:var(--ax-surface-2)">
+          <b>Property photos</b><small class="ax-muted">JPG, PNG or WebP · Up to 30 photos</small>
+          <input type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <button type="button" class="ax-btn" id="nlChoosePhotos">${I("img",16)}<span>Choose photos</span></button>
+          <span class="ax-muted" id="nlPhotoNames" aria-live="polite">No photos selected</span>
+          <div id="nlPhotoPreview" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </section>
+        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong);border-radius:10px;background:var(--ax-surface-2)">
+          <b>Property video</b><small class="ax-muted">MP4 or WebM · Up to 250 MB</small>
+          <input type="file" id="nlVideoFile" accept="video/mp4,video/webm" hidden>
+          <button type="button" class="ax-btn" id="nlChooseVideo">${I("video",16)}<span>Choose video</span></button>
+          <span class="ax-muted" id="nlVideoName" aria-live="polite">No video selected</span>
+          <small class="ax-muted">The video must be longer than 1 minute 30 seconds.</small>
+        </section>
+      </div>
       <p class="ax-muted" id="nlUploadStatus" aria-live="polite"></p>
     </div>
     <p class="ax-err full" role="alert" id="nle"></p></form>`, footer: `${btn("Cancel", { attrs: "data-x" })}${btn("Create listing", { v: "primary", attrs: "data-ok" })}` });
@@ -207,11 +221,33 @@ async function addListingDialog(ctx, ls, list) {
   });
   const form = $("#nl", d.el), structure = $("#nlBuildingType", d.el), storyFields = $("#nlStoryFields", d.el);
   const rentInput = $("[data-money]", form); rentInput.addEventListener("input", () => formatMoneyField(rentInput));
+  const photoInput = $("#nlPhotoFiles", form), videoInput = $("#nlVideoFile", form);
+  const photoNames = $("#nlPhotoNames", form), photoPreview = $("#nlPhotoPreview", form), videoName = $("#nlVideoName", form);
+  let previewUrls = [];
+  const clearPreviewUrls = () => { previewUrls.forEach((url) => URL.revokeObjectURL(url)); previewUrls = []; };
+  $("#nlChoosePhotos", form).onclick = () => photoInput.click();
+  $("#nlChooseVideo", form).onclick = () => videoInput.click();
+  photoInput.addEventListener("change", () => {
+    clearPreviewUrls();
+    const files = [...(photoInput.files || [])];
+    photoNames.textContent = files.length ? files.length + " photo" + (files.length === 1 ? "" : "s") + " selected" : "No photos selected";
+    photoNames.title = files.map((file) => file.name).join(", ");
+    photoPreview.innerHTML = files.slice(0, 8).map((file) => {
+      const url = URL.createObjectURL(file); previewUrls.push(url);
+      return `<img src="${url}" alt="${esc(file.name)}" title="${esc(file.name)}" style="width:54px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--ax-border)">`;
+    }).join("") + (files.length > 8 ? `<span class="ax-muted" style="align-self:center">+${files.length - 8} more</span>` : "");
+  });
+  videoInput.addEventListener("change", () => {
+    const file = videoInput.files?.[0];
+    videoName.textContent = file ? file.name + " · " + (file.size / 1048576).toFixed(1) + " MB" : "No video selected";
+    videoName.title = file?.name || "";
+  });
+  d.el.addEventListener("close", clearPreviewUrls, { once: true });
   const syncStructure = () => { storyFields.hidden = structure.value !== "Storey building"; };
   structure.addEventListener("change", syncStructure); syncStructure();
   $("#nlAddFeature", d.el).addEventListener("click", () => {
     const wrap = $("#nlCustomFeatures", d.el);
-    if (wrap.children.length >= 20) return toast("You can add up to 20 custom features.", { tone: "bad" });
+    if (wrap.children.length >= 20) return toast("You can add up to 20 additional features.", { tone: "bad" });
     const row = document.createElement("div"); row.className = "nl-feature-row";
     row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:8px;align-items:end";
     row.innerHTML = `<label><span class="ax-lbl">Feature</span><select class="ax-input" data-feature-name required><option value="">Choose a feature</option>${LISTING_FEATURE_OPTIONS.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join("")}</select></label><label><span class="ax-lbl">Quantity</span><input class="ax-input" data-feature-count type="number" min="1" max="99" value="1"></label><button type="button" class="ax-btn" data-remove-feature aria-label="Remove feature">Remove</button>`;
