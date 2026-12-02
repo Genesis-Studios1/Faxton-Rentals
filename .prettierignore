@@ -7,3 +7,4 @@ apps/mobile/ios/
 apps/desktop/dist/
 coverage/
 tests/rules/package-lock.json
+.github/workflows/
