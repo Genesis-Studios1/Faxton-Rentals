@@ -707,19 +707,20 @@ export async function render() {
   S.cleanups.splice(0).forEach((f) => f());
   const { path, q } = parse();
   if (!S.ready) return;
-  // Signup onboarding is authenticated and required for new profiles. Keep the three intro screens public.
+  // Keep account setup for new profiles, but skip the promotional introduction on app entry.
   const setupPath = path === "/onboarding/setup";
+  const introPath = /^\/onboarding\/[123]$/.test(path);
   const open =
-    (path.startsWith("/onboarding/") && !setupPath) ||
     path === "/login" ||
     path === "/signup" ||
     path === "/forgot" ||
     path === "/download";
   const pub = path === "/terms" || path === "/privacy" || path === "/license";
   if (!S.user && setupPath) return go("#/signup");
+  if (!S.user && introPath) return go("#/login");
   if (!S.user && !open && !pub)
     return go(
-      path === "/" ? "#/onboarding/1" : "#/login?next=" + encodeURIComponent(location.hash.slice(1))
+      path === "/" ? "#/login" : "#/login?next=" + encodeURIComponent(location.hash.slice(1))
     );
   if (
     S.user &&
@@ -729,6 +730,7 @@ export async function render() {
     !pub
   )
     return go("#/onboarding/setup");
+  if (S.user && introPath) return go("#" + (roleHome() || "/"));
   if (S.user && setupPath && S.profile?.onboarding?.completed === true)
     return go("#" + (q.next || roleHome() || "/"));
   if (S.user && open) return go("#" + (q.next || roleHome() || "/"));
