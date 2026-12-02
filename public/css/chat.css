@@ -3125,6 +3125,26 @@ a.pf-r {
 .cs-ov .cl-rec {
   font-size: 12px;
 }
+.cs-ov .cs-top .cs-status {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: min(48vw, 280px);
+  margin-left: auto;
+}
+.cs-ov .cs-top .cs-status .cl-rec {
+  position: static;
+  inset: auto;
+  margin: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.cs-ov .cs-top .cs-status .cs-snd {
+  margin: 0;
+}
 /* messages such as "Recording saved" sit at the top while the call screen is open, so they never cover the controls */
 body:has(.cs-ov:not(.min)) #toast {
   bottom: auto;
@@ -3282,6 +3302,20 @@ body:has(.cs-ov:not(.min)) #toast {
     position: absolute;
     right: 14px;
     top: calc(22px + env(safe-area-inset-top));
+    margin: 0;
+  }
+.cs-ov .cs-top .cs-status {
+    position: absolute;
+    top: calc(12px + env(safe-area-inset-top));
+    right: 14px;
+    z-index: 5;
+    align-items: flex-end;
+    max-width: min(54vw, 250px);
+    margin: 0;
+  }
+  .cs-ov .cs-top .cs-status .cl-rec {
+    position: static;
+    inset: auto;
     margin: 0;
   }
   .cs-ov .cs-ring {
@@ -4021,10 +4055,9 @@ body:has(.cs-ov:not(.min)) #toast {
   margin-left: 8px;
 }
 @media (max-width: 700px) {
-  .cs-ov .cs-top .cs-snd {
-    position: absolute;
-    right: 14px;
-    top: calc(52px + env(safe-area-inset-top));
+  .cs-ov .cs-top .cs-status .cs-snd {
+    position: static;
+    inset: auto;
     margin: 0;
   }
   #clSnd {

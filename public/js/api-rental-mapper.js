@@ -117,6 +117,8 @@ export function toBackendApplicationViewModel(row, listing = {}, profile = {}, t
     amount: total,
     moveIn: row.desiredMoveInDate || "",
     status,
+    rentalState: row.rentalState || snapshot.rentalState || "available",
+    hasExecutedTenancy: row.hasExecutedTenancy === true,
     currency: row.currency || "NGN",
     createdAt: row.submittedAt || row.createdAt,
     updatedAt: row.updatedAt,

@@ -23,7 +23,8 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, "config/owner"), { uid: "own" });
   await setDoc(doc(d, "users/own"), { role: "renter" });
   await setDoc(doc(d, "users/adm"), { role: "admin" });
-  await setDoc(doc(d, "users/ren"), { role: "renter" });
+  await setDoc(doc(d, "users/ren"), { role: "renter", dateOfBirthAt: new Date("1990-01-01T00:00:00.000Z") });
+  await setDoc(doc(d, "users/oth"), { role: "renter", dateOfBirthAt: new Date("2010-06-15T00:00:00.000Z") });
   await setDoc(doc(d, "users/lord"), { role: "landlord" });
   await setDoc(doc(d, "listings/l1"), { status: "active", ownerUid: "lord", title: "x" });
   await setDoc(doc(d, "listings/seed"), { status: "active", title: "platform listing" });
@@ -72,6 +73,11 @@ const base = {
   createdAt: serverTimestamp(),
   updatedAt: serverTimestamp(),
 };
+await t(
+  "under-18 renter cannot submit a rent offer",
+  addDoc(collection(oth, "offers"), { ...base, uid: "oth", history: [E("renter", "oth", "offer", 3200000)] }),
+  false
+);
 const r = await addDoc(collection(ren, "offers"), base);
 const id = r.id;
 await t(

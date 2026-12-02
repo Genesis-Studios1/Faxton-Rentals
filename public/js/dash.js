@@ -9,6 +9,9 @@ import * as AX from "./ax.js";
 import { createList } from "./ax-list.js";
 import { listingState, isPendingL, roleOf, emailPending } from "./admin2.js";
 import { locFields, mountLoc, listingLoc, listingLocError } from "./loc.js";
+import { updateBackendProperty, archiveBackendProperty, restoreBackendProperty } from "./api-properties.js";
+import { apiConfigured } from "./api-client.js";
+import { listBackendAdminProperties } from "./api-admin.js";
 
 const {
   $,
@@ -67,11 +70,19 @@ const naira = fmt.naira,
 const meName = (ctx) =>
   ctx.S.profile?.name || ctx.S.user.displayName || ctx.S.user.email || "Admin";
 const isRes = (t) => /resolved|closed/i.test(t.status || "");
-const isActive = (l) => l.status === "active" && !l.archived;
+const isActive = (l) => l.status === "active" && !l.archived && l.available !== false;
 const sosOpen = (v) => !!(v.sos && !v.sos.resolved);
 const rentOf = (a) => +a.rent || +a.amount || 0;
 const approved = (a) => /approved|active/i.test(a.status || "");
 const thumbOf = (l) => l.thumb || l.images?.[0] || "";
+const listingStatusChip = (l, legacyOccupied = false) => {
+  const publication = listingState(l);
+  if (publication !== "active") return chipFor("listing", publication);
+  if (l.rentalState === "rented") return chipFor("listing", "rented");
+  if (l.rentalState === "reserved") return chipFor("listing", "reserved");
+  if (l.rentalState === "available") return chipFor("listing", "available");
+  return chipFor("listing", legacyOccupied ? "occupied" : "available");
+};
 export const allowed = (ctx, kind) => ctx.S.isAdmin || ctx.S.role === kind;
 export const denied = (ctx) => ({
   title: "Not available",
@@ -186,7 +197,19 @@ export function overview(ctx) {
       title: "Overview",
       head: false,
       kpis: true,
-      cols: ["listings", "applications", "viewings", "users", "tickets"],
+      cols: [
+        apiConfigured()
+          ? ["listings", () => listBackendAdminProperties({ limit: 50, offset: 0 })]
+          : "listings",
+        apiConfigured()
+          ? ["applications", () => st.ownerApplications(ctx.S.user)]
+          : "applications",
+        apiConfigured()
+          ? ["viewings", () => st.myManagedViewings(ctx.S.user)]
+          : "viewings",
+        "users",
+        "tickets",
+      ],
       what: "the overview",
       async render({ listings: ls, applications: ap, viewings: vw, users: us, tickets: tk }) {
         const date = new Date().toLocaleDateString("en-GB", {
@@ -195,7 +218,7 @@ export function overview(ctx) {
           month: "short",
           year: "numeric",
         });
-        const canSeed = ctx.S.isOwner && !ls.length && st.demoMode();
+        const canSeed = ctx.S.isOwner && !apiConfigured() && !ls.length && st.demoMode();
         const head = `<header class="ax-ph"><div class="ax-ph-t"><span class="ax-eyebrow">Overview · ${esc(date)}</span><h1>${esc(hello)}</h1><p class="ax-sub">Here is what needs you today.</p></div><div class="ax-ph-a"><label class="ax-sr" for="ovp">Period</label><select class="ax-input" id="ovp" style="width:auto">${PERIODS.map(([v, l]) => `<option value="${v}" ${v === period ? "selected" : ""}>${l}</option>`).join("")}</select>${btn("Export report", { ic: "download", attrs: "data-act=export" })}${canSeed ? btn("Add demo listings (sample data)", { attrs: "data-act=seed" }) : ""}<button type="button" class="ax-ib ax-refresh" data-ax="refresh" aria-label="Refresh">${I("refresh", 18)}</button></div></header>`;
         const build = () => {
           const bs = buckets(period),
@@ -2557,6 +2580,121 @@ function wireViews(root, vws, rerender) {
 }
 
 // ---------- property owner and agency dashboard ----------
+const listingControls = (property, currentUserId) => {
+  if (!apiConfigured()) return "";
+  const isOwner = !!currentUserId && property.ownerUid === currentUserId;
+  const archived = property.status === "archived" || property.archived === true;
+  if (archived) {
+    return isOwner
+      ? btn("Restore", { size: "sm", ic: "refresh", attrs: `data-restore-listing="${esc(property.id)}"` })
+      : "";
+  }
+  return `${btn("Edit", { size: "sm", ic: "edit", attrs: `data-edit-listing="${esc(property.id)}"` })}${isOwner ? btn("Delete", { size: "sm", ic: "trash", attrs: `data-delete-listing="${esc(property.id)}"` }) : ""}`;
+};
+
+async function editManagedListing(ctx, property, refresh) {
+  const d = dialog({
+    title: "Edit property",
+    size: "lg",
+    icon: "home",
+    body: `<form class="ax-form" id="managedListingForm">
+      <label class="ax-field full"><span>Listing title</span><input class="ax-input" name="title" maxlength="120" required value="${esc(property.title || "")}"></label>
+      <label class="ax-field full"><span>Description</span><textarea class="ax-input" name="description" rows="4" maxlength="5000">${esc(property.desc || property.description || "")}</textarea></label>
+      <label class="ax-field"><span>Property type</span><select class="ax-input" name="propertyType"><option value="house" ${property.propertyType === "house" ? "selected" : ""}>House</option><option value="apartment" ${property.propertyType === "apartment" ? "selected" : ""}>Apartment</option><option value="room" ${property.propertyType === "room" ? "selected" : ""}>Room / studio</option><option value="commercial" ${property.propertyType === "commercial" ? "selected" : ""}>Commercial</option></select></label>
+      <label class="ax-field"><span>Listing mode</span><select class="ax-input" name="listingMode"><option value="long_term" ${property.listingMode === "long_term" ? "selected" : ""}>Long-term rent</option><option value="shortlet" ${property.listingMode === "shortlet" ? "selected" : ""}>Shortlet</option></select></label>
+      <label class="ax-field"><span>Rent amount</span><input class="ax-input" name="priceAmount" type="number" min="1" step="1" required value="${esc(property.price ?? "")}"></label>
+      <label class="ax-field"><span>Rent period</span><select class="ax-input" name="pricePeriod">${["yearly","monthly","weekly","daily"].map((v)=>`<option value="${v}" ${(property.pricePeriod || "yearly") === v ? "selected" : ""}>${v[0].toUpperCase()+v.slice(1)}</option>`).join("")}</select></label>
+      <label class="ax-field full"><span>Street address</span><input class="ax-input" name="addressLine" maxlength="240" required value="${esc(property.address || "")}"></label>
+      <label class="ax-field"><span>City / LGA</span><input class="ax-input" name="city" maxlength="80" required value="${esc(property.city || "")}"></label>
+      <label class="ax-field"><span>State</span><input class="ax-input" name="state" maxlength="80" required value="${esc(property.state || "")}"></label>
+      <label class="ax-field"><span>Country</span><input class="ax-input" name="country" maxlength="80" required value="${esc(property.country || "Nigeria")}"></label>
+      <label class="ax-field"><span>Bedrooms</span><input class="ax-input" name="bedrooms" type="number" min="0" max="30" value="${esc(property.beds ?? 0)}"></label>
+      <label class="ax-field"><span>Bathrooms</span><input class="ax-input" name="bathrooms" type="number" min="0" max="30" value="${esc(property.baths ?? 0)}"></label>
+      <p class="ax-hint full">Published listing changes return to review before they appear on Faxton Rentals again.</p>
+      <div class="ax-form-actions full"><button class="btn" type="button" id="mlCancel">Cancel</button><button class="btn primary" type="submit" id="mlSave">Save changes</button></div>
+      <p class="ax-err full" id="mlError" role="alert"></p>
+    </form>`,
+  });
+  const form = $("#managedListingForm", d.el);
+  const cancel = $("#mlCancel", d.el);
+  const error = $("#mlError", d.el);
+  const save = $("#mlSave", d.el);
+  cancel.onclick = () => d.close();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity() || save.disabled) return;
+    const values = Object.fromEntries(new FormData(form));
+    save.disabled = true;
+    error.textContent = "";
+    try {
+      await updateBackendProperty(property.id, {
+        title: String(values.title).trim(),
+        description: String(values.description).trim() || null,
+        propertyType: values.propertyType,
+        listingMode: values.listingMode,
+        priceAmount: Number(values.priceAmount),
+        pricePeriod: values.pricePeriod,
+        addressLine: String(values.addressLine).trim(),
+        city: String(values.city).trim(),
+        state: String(values.state).trim(),
+        country: String(values.country).trim(),
+        bedrooms: Number(values.bedrooms),
+        bathrooms: Number(values.bathrooms),
+      });
+      data.invalidate("listings");
+      changed();
+      toast("Listing updated. It will be reviewed before going live.");
+      d.close();
+      await refresh?.();
+    } catch (errorValue) {
+      error.textContent = fe(errorValue);
+      save.disabled = false;
+    }
+  };
+}
+
+function wireListingActions(ctx, root, listings, refresh) {
+  if (root.dataset.listingActions === "1") return;
+  root.dataset.listingActions = "1";
+  root.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-edit-listing],[data-delete-listing],[data-restore-listing]");
+    if (!button || button.disabled) return;
+    const propertyId = button.dataset.editListing || button.dataset.deleteListing || button.dataset.restoreListing;
+    const property = listings.find((item) => item.id === propertyId);
+    if (!property) return;
+    busy(button, true);
+    try {
+      if (button.dataset.editListing) {
+        busy(button, false);
+        await editManagedListing(ctx, property, refresh || (() => ctx.render()));
+        return;
+      }
+      if (button.dataset.deleteListing) {
+        busy(button, false);
+        const confirmed = await confirm({
+          title: "Delete this listing?",
+          body: "The property will be removed from public search and moved to your archived listings. Its applications and tenancy history are preserved. You can restore it later, but it will need review before going live again.",
+          confirmLabel: "Delete listing",
+          tone: "danger",
+          icon: "trash",
+        });
+        if (!confirmed) return;
+        busy(button, true);
+        await archiveBackendProperty(property.id);
+        toast("Listing deleted from public view and moved to your archive.");
+      } else {
+        await restoreBackendProperty(property.id);
+        toast("Listing restored and sent for review.");
+      }
+      data.invalidate("listings");
+      changed();
+      await (refresh || (() => ctx.render()))();
+    } catch (errorValue) {
+      bad(errorValue);
+      busy(button, false);
+    }
+  });
+}
 function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
   const agency = kind === "agency",
     prof = ctx.S.profile || {},
@@ -2566,13 +2704,25 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
     L = bs.length - 1;
   const live = ls.filter(isActive),
     pend = ls.filter(isPendingL),
-    tenants = apps.filter(approved),
+    tenants = apps.filter((application) =>
+      application.hasExecutedTenancy === true ||
+      (application.hasExecutedTenancy == null && !application.rentalState &&
+        /^(active|executed)$/i.test(application.status || ""))
+    ),
     occupied = new Set([
-      ...tenants.map((a) => a.listingId),
-      ...ls.filter((l) => l.available === false).map((l) => l.id),
+      ...apps
+        .filter((application) => ["reserved", "rented"].includes(application.rentalState))
+        .map((application) => application.listingId),
+      ...ls
+        .filter((listing) => ["reserved", "rented"].includes(listing.rentalState) ||
+          (!listing.rentalState && listing.available === false))
+        .map((listing) => listing.id),
     ]);
   const occ = ls.length ? Math.round((occupied.size / ls.length) * 100) : 0,
-    roll = ls.filter((l) => occupied.has(l.id)).reduce((s, l) => s + (+l.price || 0), 0),
+    roll = tenants.reduce(
+      (sum, application) => sum + (Number(application.agreedRentAmount) || rentOf(application)),
+      0
+    ),
     enq = [...apps, ...views],
     perL = (id) => enq.filter((x) => x.listingId === id).length;
   const bm = buckets("90"),
@@ -2583,7 +2733,7 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
     );
   const props = ls.map(
     (l) =>
-      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Rent" class="al-right"><span class="ax-money">${naira(l.price)}</span></td><td data-label="Enquiries" class="al-right num">${perL(l.id)}</td><td data-role="status" data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : l.archived ? chipFor("listing", "archived") : occupied.has(l.id) ? chipFor("listing", "occupied") : chipFor("listing", "available")}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
+      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Rent" class="al-right"><span class="ax-money">${naira(l.price)}</span></td><td data-label="Enquiries" class="al-right num">${perL(l.id)}</td><td data-role="status" data-label="Status">${listingStatusChip(l, occupied.has(l.id))}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) && l.available !== false ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l, ctx.S.profile?.id || ctx.S.user?.uid)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
   );
   const recent = [...apps].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 5);
   const html = `${verifyBanner(ctx, needsV, vst, true)}<div class="ax-attns" style="grid-template-columns:repeat(4,minmax(0,1fr))" data-t="att">${attn({ label: "Applications to review", count: apps.filter((a) => /review/i.test(a.status || "")).length, href: kind === "agency" ? "/agency" : "/portfolio", icon: "doc" })}${attn({ label: "Viewing requests", count: pv.length, href: "/portfolio", icon: "calDots" })}${attn({ label: "Maintenance requests", count: maint.filter((m) => m.status === "Open").length, href: "/tenants/maintenance", icon: "tool" })}${attn({ label: "Offers awaiting your reply", count: open.length, href: "/offers", icon: "tag" })}</div>
@@ -2612,6 +2762,7 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
     html,
     mount(root) {
       locHandler(ctx, ls, root);
+      wireListingActions(ctx, root, ls, () => ctx.render());
       wireViews(root, views, () => {
         const hv = $('[data-t="views"]', root);
         hv.outerHTML = `<div class="ax-c12" data-t="views">${card("Viewing requests", "Confirm or decline requests", viewReqTable([...views].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 8), ""), { pad: false })}</div>`;
@@ -2643,7 +2794,7 @@ function agencyPortfolio(ctx, { ls, apps, views, offers, maint }) {
   const ranked = [...ls].sort((a, b) => countFor(b.id) - countFor(a.id)).slice(0, 8);
   const rows = ranked.map(
     (l) =>
-      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Listing"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Enquiries" class="al-right num">${countFor(l.id)}</td><td data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : l.archived ? chipFor("listing", "archived") : chipFor("listing", isActive(l) ? "available" : "occupied")}</td><td data-role="actions" class="al-right">${btn("Manage", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) })}</td></tr>`
+      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Listing"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Enquiries" class="al-right num">${countFor(l.id)}</td><td data-label="Status">${listingStatusChip(l, !isActive(l))}</td><td data-role="actions" class="al-right">${listingControls(l, ctx.S.profile?.id || ctx.S.user?.uid)}${isActive(l) && l.available !== false ? btn("Manage", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}</td></tr>`
   );
   const recent = [...apps].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 5);
   const portfolioTable = miniTable(
@@ -2688,6 +2839,7 @@ function agencyPortfolio(ctx, { ls, apps, views, offers, maint }) {
     html,
     mount(root) {
       locHandler(ctx, ls, root);
+      wireListingActions(ctx, root, ls, () => ctx.render());
       wireViews(root, views, () => ctx.render());
     },
   };
@@ -2808,7 +2960,7 @@ function agentDash(ctx, { ls, apps, views, offers }, sub) {
         [["Property"], ["Rent / yr", "al-right"], ["Enquiries", "al-right"], ["Status"], [""]],
         ls.map(
           (l) =>
-            `<tr><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td class="al-right" data-label="Rent"><span class="ax-money">${naira(l.price)}</span></td><td class="al-right num" data-label="Enquiries">${perL(l.id).e}</td><td data-role="status" data-label="Status">${chipFor("listing", listingState(l) === "active" ? "available" : listingState(l))}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
+            `<tr><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td class="al-right" data-label="Rent"><span class="ax-money">${naira(l.price)}</span></td><td class="al-right num" data-label="Enquiries">${perL(l.id).e}</td><td data-role="status" data-label="Status">${listingStatusChip(l)}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) && l.available !== false ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l, ctx.S.profile?.id || ctx.S.user?.uid)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
         ),
         empty({ icon: "home", title: "You haven’t added a property yet." })
       ),
@@ -2877,6 +3029,7 @@ function agentDash(ctx, { ls, apps, views, offers }, sub) {
     html: `${verifyBanner(ctx, needsV, vst, false)}${body}`,
     mount(root) {
       locHandler(ctx, ls, root);
+      wireListingActions(ctx, root, ls, () => ctx.render());
       wireViews(root, views, () => ctx.render());
       $$("[data-task]", root).forEach(
         (c) =>

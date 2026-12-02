@@ -36,6 +36,8 @@ const P = (o) => ({
   name: "R",
   email: "r@x.com",
   role: "renter",
+  dateOfBirth: "1990-01-01",
+  dateOfBirthAt: new Date("1990-01-01T00:00:00.000Z"),
   saved: [],
   createdAt: serverTimestamp(),
   ...o,

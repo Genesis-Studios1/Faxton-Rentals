@@ -63,6 +63,24 @@ export async function updateBackendProperty(propertyId, changes, { signal } = {}
   );
 }
 
+export async function archiveBackendProperty(propertyId, { signal } = {}) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(propertyId)))
+    throw new TypeError("Invalid property identifier.");
+  await apiDelete(`/v1/me/properties/${encodeURIComponent(propertyId)}`, { signal });
+  return true;
+}
+
+export async function restoreBackendProperty(propertyId, { signal } = {}) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(propertyId)))
+    throw new TypeError("Invalid property identifier.");
+  const data = await apiPost(
+    `/v1/me/properties/${encodeURIComponent(propertyId)}/restore`,
+    {},
+    { signal }
+  );
+  return toListingViewModel(data);
+}
+
 export async function listBackendPropertyImages(propertyId, { signal, managed = false } = {}) {
   if (!/^[0-9a-f-]{36}$/i.test(String(propertyId)))
     throw new TypeError("Invalid property identifier.");

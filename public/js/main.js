@@ -6,6 +6,7 @@ import {
   reauthenticateWithCredential,
   reauthenticateWithPopup,
 } from "./firebase.js";
+import { isAtLeast18 } from "./age.js";
 import { GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   onAuthStateChanged,
@@ -959,11 +960,31 @@ async function ensureProfile(u, extra = {}) {
     const ref = doc(db, "users", u.uid);
     const result = await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
-      if (snap.exists()) return { profile: snap.data(), created: false };
+      if (snap.exists()) {
+        const profile = snap.data();
+        const legacyDob = profile.dateOfBirth || profile.tenantInfo?.dob || profile.homeownerInfo?.dob || profile.agentInfo?.dob;
+        if (!profile.dateOfBirthAt && isAtLeast18(legacyDob)) {
+          tx.update(ref, {
+            dateOfBirth: legacyDob,
+            dateOfBirthAt: new Date(legacyDob + "T00:00:00.000Z"),
+          });
+          profile.dateOfBirth = legacyDob;
+          profile.dateOfBirthAt = new Date(legacyDob + "T00:00:00.000Z");
+        }
+        return { profile, created: false };
+      }
+      if (!intent.dateOfBirth) {
+        throw Object.assign(new Error("To create a new Google account, choose Create account and enter your date of birth first."), { code: "app/age-required" });
+      }
+      if (!isAtLeast18(intent.dateOfBirth)) {
+        throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
+      }
       const role = intent.role || "renter";
       const d = {
         name: u.displayName || intent.name || "",
         email: u.email,
+        dateOfBirth: intent.dateOfBirth,
+        dateOfBirthAt: new Date(intent.dateOfBirth + "T00:00:00.000Z"),
         saved: [],
         createdAt: serverTimestamp(),
         onboarding: { completed: false },
@@ -1058,13 +1079,17 @@ async function signIn(email, pw, remember = true) {
   return p?.role || "renter";
 }
 let pendingSignupProfileIntent = null;
-async function signUp(name, email, pw, role, details, photo, residence) {
+async function signUp(name, email, pw, role, details, photo, residence, dateOfBirth) {
+  if (!isAtLeast18(dateOfBirth)) {
+    throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
+  }
   pendingSignupProfileIntent = {
     name,
     role: ["agent", "landlord", "agency"].includes(role) ? role : "renter",
     details,
     photo,
     residence,
+    dateOfBirth,
   };
   let c;
   try {
@@ -1388,12 +1413,37 @@ function wireNotes() {
     }
   });
 }
+const notificationPings = new Map();
+function notifyIncoming(title, body = "", type = "message") {
+  const label = String(title || "New Faxton update").trim();
+  const detail = String(body || "").trim();
+  const key = type + "|" + label + "|" + detail;
+  const now = Date.now();
+  if (now - (notificationPings.get(key) || 0) < 8000) return;
+  notificationPings.set(key, now);
+  if (notificationPings.size > 40) {
+    for (const [oldKey, stamp] of notificationPings) {
+      if (now - stamp > 30000) notificationPings.delete(oldKey);
+    }
+  }
+  if (document.visibilityState === "visible") {
+    toast(label + (detail ? ": " + detail : ""));
+  } else {
+    sysNotify(label, detail);
+  }
+  playSound(type === "offer" || type === "staff" ? "staff" : "message");
+}
 function showNotification(n) {
+  const type = String(n.type || n.kind || "");
+  const offer = /offer|rental_offer/i.test(type);
   if (n.kind === "verified") {
     markNotificationRead(n.id);
     verifiedPopup(n.title, n.body, "Go to my dashboard", () => go("#" + (roleHome() || "/")));
-  } else toast(n.title + (n.body ? ": " + n.body : ""));
-  sysNotify(n.title, n.body);
+    playSound("staff");
+    sysNotify(n.title, n.body);
+  } else {
+    notifyIncoming(n.title, n.body, offer || /staff|verified|rejected/i.test(type) ? "offer" : "message");
+  }
 }
 export async function refreshProfile() {
   if (S.user) S.profile = await getProfile(S.user.uid);
@@ -1571,13 +1621,14 @@ async function nativeGoogleToken() {
   return { idToken, accessToken: r.credential.accessToken };
 }
 let pendingGoogleProfileIntent = null;
-async function signInGoogle(chosen = "renter", details, residence, photo) {
+async function signInGoogle(chosen = "renter", details, residence, photo, dateOfBirth) {
   // Share the selected role with the auth-state listener while Firebase finishes signing in.
   pendingGoogleProfileIntent = {
     role: ["landlord", "agency", "agent"].includes(chosen) ? chosen : "renter",
     details,
     residence,
     photo,
+    dateOfBirth,
   };
   if (inAppShell()) {
     let nativeCredential;
@@ -1715,7 +1766,9 @@ async function askNotifications() {
     console.warn("[Faxton] Push notifications unavailable", e);
     return null;
   });
-  if (!push?.pushAvailable() || !S.user) return;
+  const pushReady = !!push?.pushAvailable();
+  const browserReady = "Notification" in window;
+  if ((!pushReady && !browserReady) || !S.user) return;
   const k = "notif_" + S.user.uid;
   try {
     if (localStorage.getItem(k)) return;
@@ -1724,15 +1777,24 @@ async function askNotifications() {
     return;
   }
   const m = modal(
-    `<div class="so-pop"><span class="vf-ic">${icon("bell", 30)}</span><h2>Turn on notifications?</h2><p class="muted">Get alerts for new messages, viewing confirmations and account updates, so you never miss a reply.</p><div class="so-act"><button class="btn" id="nfNo">Not now</button><button class="btn primary" id="nfYes">Turn on</button></div></div>`
+    `<div class="so-pop"><span class="vf-ic">${icon("bell", 30)}</span><h2>Turn on notifications?</h2><p class="muted">Get alerts for new messages, rental offers, viewing confirmations and account updates. Full background push alerts depend on your device and Faxton's push setup.</p><div class="so-act"><button class="btn" id="nfNo">Not now</button><button class="btn primary" id="nfYes">Turn on</button></div></div>`
   );
   $("#nfNo", m.el).onclick = () => m.close();
   $("#nfYes", m.el).onclick = async () => {
     m.close();
-    const granted = await push.requestPushPermission();
+    let granted = false;
+    try {
+      if (pushReady) {
+        granted = await push.requestPushPermission();
+      } else {
+        granted = (await Notification.requestPermission()) === "granted";
+      }
+    } catch {}
     toast(
       granted
-        ? "Notifications are on."
+        ? pushReady
+          ? "Push notifications are on."
+          : "Browser notifications are on. Full background alerts will be available after Faxton's push service is configured."
         : "Notifications could not be enabled. You can try again in your device or browser settings."
     );
   };
@@ -1880,26 +1942,45 @@ async function refreshAuthState(u) {
       const was = S.profile;
       S.profile = p;
       // A role change or a verification decision made by an admin shows up straight away.
-      if (was && p.role !== was.role) refreshAuthState(auth.currentUser || u).then(render);
-      else if (
+      if (was && p.role !== was.role) {
+        // Promote/demote the current tab immediately; the heavier watcher refresh runs after
+        // the matching role-gated navigation and dashboard have been painted.
+        S.role = p.role === "owner" ? "admin" : p.role || "renter";
+        S.isAdmin = S.isOwner || S.role === "admin";
+        render();
+        void refreshAuthState(auth.currentUser || u)
+          .then(render)
+          .catch((error) => console.warn("[Faxton] Role refresh did not complete:", error?.message || error));
+      } else if (
         was &&
         (p.verified !== was.verified ||
           p.verification?.status !== was.verification?.status ||
           p.onboarding?.completed !== was.onboarding?.completed)
-      )
+      ) {
         render();
+      }
     });
     S.unsubNotes?.();
+    const notesWatchStartedAt = Date.now();
+    let firstNotesSnapshot = true;
     S.unsubNotes = watchAllNotifications(u.uid, (list) => {
+      if (S.user?.uid !== u.uid) return;
       S.notes = list;
       paintBell();
-      list
-        .filter((n) => !n.read)
-        .forEach((n) => {
-          if (S.shownNotes.has(n.id)) return;
-          S.shownNotes.add(n.id);
-          showNotification(n);
-        });
+      const unseen = list.filter((n) => !n.read && !S.shownNotes.has(n.id));
+      unseen.forEach((n) => S.shownNotes.add(n.id));
+      const fresh = firstNotesSnapshot
+        ? unseen.filter((n) => {
+            const created = n.createdAt?.seconds
+              ? n.createdAt.seconds * 1000
+              : n.createdAt instanceof Date
+                ? n.createdAt.getTime()
+                : Date.parse(n.createdAt || "") || 0;
+            return created >= notesWatchStartedAt - 8000;
+          })
+        : unseen;
+      firstNotesSnapshot = false;
+      fresh.forEach(showNotification);
       if ($("#notePanel")) drawNotes();
     });
     S.isOwner = false;
@@ -2041,13 +2122,13 @@ async function refreshAuthState(u) {
       const n = c.filter((x) => x.unread && x.id !== open).length;
       if (freshMessages.length) {
         const count = freshMessages.length;
-        sysNotify(
-          "New message",
+        notifyIncoming(
+          count === 1 ? "New message" : `${count} new messages`,
           count === 1
             ? "You have a new message on Faxton Rentals."
-            : `You have ${count} new messages on Faxton Rentals.`
+            : `You have ${count} new messages on Faxton Rentals.`,
+          "message"
         );
-        playSound("message");
       }
       if (n === S.unread) return;
       S.unread = n;
@@ -2057,6 +2138,13 @@ async function refreshAuthState(u) {
       });
     });
 }
+window.addEventListener("faxton:push-message", (event) => {
+  const detail = event.detail || {};
+  notifyIncoming(detail.title || "Faxton Rentals", detail.body || "You have a new update.", "message");
+});
+window.addEventListener("faxton:push-action", () => {
+  if (S.user) go("#/notifications");
+});
 onAuthStateChanged(auth, async (u) => {
   try {
     await refreshAuthState(u);

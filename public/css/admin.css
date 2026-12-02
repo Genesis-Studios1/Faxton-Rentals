@@ -7159,7 +7159,7 @@ select.ax-input {
   gap: 7px;
   min-height: 38px;
 }
-.nl-form .nl-media-section input[type="file"] {
+.nl-form .nl-media-section input[type="file"]:not([hidden]) {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -7168,6 +7168,9 @@ select.ax-input {
   border-radius: 10px;
   background: var(--ax-surface);
   font-size: 12px;
+}
+.nl-form .nl-media-section input[type="file"][hidden] {
+  display: none !important;
 }
 .nl-form #nlUploadStatus {
   margin-top: 9px;

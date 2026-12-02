@@ -2,7 +2,7 @@ name: Security audit and web app validation
 
 on:
   push:
-    branches: [security/audit-hardening]
+    branches: [security/audit-hardening, feature/minimum-age-18-renter-gate]
   pull_request:
     branches: [chore/readable-code-staging]
   workflow_dispatch:

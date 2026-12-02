@@ -29,6 +29,14 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/listings/$(d.listingId))
         && d.get('ownerUid', null) == get(/databases/$(database)/documents/listings/$(d.listingId)).data.get('ownerUid', null);
     }
+    // DOB is stored as a Firestore timestamp so server rules can enforce the calendar birthday.
+    function adultAccount() {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return signedIn()
+        && exists(profilePath)
+        && get(profilePath).data.get('dateOfBirthAt', null) is timestamp
+        && get(profilePath).data.dateOfBirthAt.date() <= timestamp.date(request.time.year() - 18, request.time.month(), request.time.day());
+    }
     // Optional profile fields must have the right type and size.
     function profileOk(d) {
       return (!('phone' in d) || short(d.phone, 30))
@@ -107,8 +115,12 @@ service cloud.firestore {
       // Agencies and agents register with business details and start unverified (an admin verifies them).
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role in ['renter', 'agent', 'landlord', 'agency']
-        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'saved', 'createdAt', 'phone', 'location', 'prefs', 'notify', 'privacy', 'photo', 'country', 'city', 'state', 'lga', 'agency', 'agentInfo', 'verification', 'onboarding'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'dateOfBirth', 'dateOfBirthAt', 'role', 'saved', 'createdAt', 'phone', 'location', 'prefs', 'notify', 'privacy', 'photo', 'country', 'city', 'state', 'lga', 'agency', 'agentInfo', 'verification', 'onboarding'])
         && short(request.resource.data.name, 120)
+        && request.resource.data.dateOfBirth is string
+        && request.resource.data.dateOfBirth.size() == 10
+        && request.resource.data.dateOfBirthAt is timestamp
+        && request.resource.data.dateOfBirthAt.date() <= timestamp.date(request.time.year() - 18, request.time.month(), request.time.day())
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.saved is list && request.resource.data.saved.size() <= 500 && profileOk(request.resource.data)
         && (!('verification' in request.resource.data) || (request.resource.data.verification.status == 'pending' && request.resource.data.role in ['agent', 'agency']))
@@ -121,6 +133,16 @@ service cloud.firestore {
         (request.auth.uid == uid
           && request.resource.data.role == resource.data.role
           && request.resource.data.email == resource.data.email
+          && ((request.resource.data.get('dateOfBirth', null) == resource.data.get('dateOfBirth', null)
+                && request.resource.data.get('dateOfBirthAt', null) == resource.data.get('dateOfBirthAt', null))
+              || (!('dateOfBirth' in resource.data) && !('dateOfBirthAt' in resource.data)
+                && request.resource.data.dateOfBirth is string && request.resource.data.dateOfBirth.size() == 10
+                && request.resource.data.dateOfBirthAt is timestamp
+                && request.resource.data.dateOfBirthAt.date() <= timestamp.date(request.time.year() - 18, request.time.month(), request.time.day()))
+              || (!('dateOfBirthAt' in resource.data)
+                && request.resource.data.get('dateOfBirth', null) == resource.data.get('dateOfBirth', null)
+                && request.resource.data.dateOfBirthAt is timestamp
+                && request.resource.data.dateOfBirthAt.date() <= timestamp.date(request.time.year() - 18, request.time.month(), request.time.day())))
           && request.resource.data.get('banned', false) == resource.data.get('banned', false)
           && request.resource.data.get('verified', false) == resource.data.get('verified', false)
           && request.resource.data.get('verification', null) == resource.data.get('verification', null)
@@ -313,7 +335,7 @@ service cloud.firestore {
           && short(request.resource.data.rating.get('text', ''), 400));
     }
     match /applications/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+      allow create: if signedIn() && adultAccount() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'Under review'
         && ownerMatchesListing(request.resource.data)
         && request.resource.data.keys().size() <= 30
@@ -365,7 +387,7 @@ service cloud.firestore {
     // ---- After-rent: the tenant's My Home dashboard ----
     // One record per approved application: lease dates, renewal and move-out requests, and the owner's replies.
     match /tenancies/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+      allow create: if signedIn() && adultAccount() && request.resource.data.uid == request.auth.uid
         && exists(/databases/$(database)/documents/applications/$(id))
         && get(/databases/$(database)/documents/applications/$(id)).data.uid == request.auth.uid
         && get(/databases/$(database)/documents/applications/$(id)).data.status in ['Approved', 'Active']
@@ -429,7 +451,7 @@ service cloud.firestore {
 
     // Rent offers and counter-offers. Each change adds exactly one entry to the history, signed by the person making it.
     match /offers/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'Pending'
+      allow create: if signedIn() && adultAccount() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'Pending'
         && ownerMatchesListing(request.resource.data)
         && request.resource.data.keys().size() <= 24 && request.resource.data.amount is int && request.resource.data.listPrice is int
         && request.resource.data.amount > 0 && request.resource.data.amount < request.resource.data.listPrice
@@ -451,7 +473,8 @@ service cloud.firestore {
           ((ownsListing() || (resource.data.ownerUid == null && isAdmin())) && resource.data.status == 'Pending'
             && request.resource.data.status in ['Accepted', 'Declined', 'Countered'])
           // the renter answers a counter-offer, or withdraws
-          || (owns() && ((resource.data.status == 'Countered' && request.resource.data.status in ['Accepted', 'Pending', 'Withdrawn'])
+          || (owns() && (request.resource.data.status != 'Accepted' || adultAccount())
+            && ((resource.data.status == 'Countered' && request.resource.data.status in ['Accepted', 'Pending', 'Withdrawn'])
             || (resource.data.status == 'Pending' && request.resource.data.status == 'Withdrawn')))
         );
     }
@@ -661,7 +684,7 @@ service cloud.firestore {
           && get(appPath).data.get('ownerUid', null) == d.get('ownerUid', null)
           && get(appPath).data.status in ['Under review', 'Approved', 'Active'];
       }
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'Submitted'
+      allow create: if signedIn() && adultAccount() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'Submitted'
         && request.resource.data.keys().hasAll(['applicationId'])
         && request.resource.data.keys().hasOnly(['uid', 'name', 'ownerUid', 'listingId', 'title', 'applicationId', 'forLabel', 'amount', 'reference', 'paidOn', 'note', 'proof', 'proofName', 'status', 'createdAt'])
         && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount < 10000000000
