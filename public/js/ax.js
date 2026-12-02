@@ -169,10 +169,14 @@ export const first = (s) =>
 const CH = {
   listing: {
     active: ["ok", "Active"],
+    draft: ["mute", "Draft"],
     pending: ["warn", "Pending review"],
     flagged: ["bad", "Changes requested"],
     rejected: ["bad", "Rejected"],
+    paused: ["mute", "Paused"],
     archived: ["mute", "Archived"],
+    reserved: ["warn", "Reserved"],
+    rented: ["info", "Rented"],
     occupied: ["info", "Occupied"],
     available: ["ok", "Available"],
   },
