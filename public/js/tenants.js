@@ -12,7 +12,10 @@ import {
   where,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { $, $$, esc, naira, icon, toast, friendlyErr } from "./ui.js";
+import { $, $, esc, naira, icon, toast, friendlyErr } from "./ui.js";
+import * as st from "./store.js";
+import { apiConfigured } from "./api-client.js";
+import { toTenancyAgreementViewModel } from "./api-tenancy-mapper.js";
 
 const safeDataImage = (v) =>
   typeof v === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)
@@ -42,13 +45,17 @@ const sorted = (s) =>
   s.docs
     .map((d) => ({ ...d.data(), id: d.id }))
     .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-const watch = (col, admin, me, cb) =>
+const watch = (col, admin, me, cb, onError) =>
   onSnapshot(
     admin ? collection(db, col) : query(collection(db, col), where("ownerUid", "==", me)),
     (s) => cb(sorted(s)),
-    () => cb([])
+    (error) => {
+      if (onError) onError(error);
+      else console.error(`[Faxton] Failed to watch ${col}.`, error);
+    }
   );
 const TABS = [
+  ["tenants", "Tenants"],
   ["maintenance", "Maintenance"],
   ["requests", "Renewals and move-outs"],
   ["charges", "Charges"],
@@ -56,11 +63,11 @@ const TABS = [
 ];
 const fe = (e) => friendlyErr(e).replace(/\s*\([^)]*\)\s*$/, "");
 
-export function tenantsPage(ctx, tab = "maintenance") {
+export function tenantsPage(ctx, tab = "") {
   const me = ctx.S.user.uid,
     admin = ctx.S.isAdmin,
     staff = admin ? { admin: true, pending: 0 } : { role: ctx.S.role };
-  if (!TABS.some((t) => t[0] === tab)) tab = "maintenance";
+  if (!TABS.some((t) => t[0] === tab)) tab = admin ? "tenants" : "maintenance";
   const rf = icon("refresh", 18);
   return {
     title: "Tenants",
@@ -103,6 +110,7 @@ export function tenantsPage(ctx, tab = "maintenance") {
           : chip("warn", "Due");
       const rowsFor = () =>
         ({
+          tenants: D.tns,
           maintenance: D.maint,
           requests: D.tns.filter((t) => t.renewal || t.moveOut?.notice || t.moveOut?.refund),
           charges: D.recs,
@@ -318,7 +326,7 @@ export function tenantsPage(ctx, tab = "maintenance") {
           { k: "Paid", label: "Paid", test: (r) => r.status === "Paid" && r.confirmed },
         ],
         search: (r) => `${nameOf(r.tenancyId)} ${r.label} ${r.kind}`,
-        filterExtra: btn("Add a charge", {
+        filterExtra: apiConfigured() ? "" : btn("Add a charge", {
           v: "primary",
           ic: "plus",
           attrs: `id=addCh ${D.tns.length ? "" : "disabled"}`,
@@ -453,7 +461,7 @@ export function tenantsPage(ctx, tab = "maintenance") {
         placeholder: "Search notices…",
         sort: { k: "date", dir: "desc" },
         search: (n) => `${n.title} ${n.text} ${n.kind}`,
-        filterExtra: btn("New notice", {
+        filterExtra: apiConfigured() ? "" : btn("New notice", {
           v: "primary",
           ic: "plus",
           attrs: `id=newNote ${D.tns.length ? "" : "disabled"}`,
@@ -585,7 +593,70 @@ export function tenantsPage(ctx, tab = "maintenance") {
           }
         };
       }
+      const tenantStatus = (t) => {
+        const status = t.status || "executed";
+        if (status === "executed") return chip("ok", "Executed");
+        if (status === "awaiting_signatures") return chip("warn", "Awaiting signatures");
+        if (status === "draft") return chip("mute", "Draft");
+        return chip("bad", status.replaceAll("_", " "));
+      };
+      const tenantCfg = () => ({
+        noun: "tenancies",
+        label: "Tenants",
+        placeholder: "Search tenant or property…",
+        sort: { k: "created", dir: "desc" },
+        tabs: [
+          { k: "all", label: "All" },
+          { k: "executed", label: "Executed", test: (t) => (t.status || "executed") === "executed" },
+          { k: "pending", label: "Awaiting signatures", test: (t) => t.status === "awaiting_signatures" },
+          { k: "draft", label: "Draft", test: (t) => t.status === "draft" },
+        ],
+        search: (t) => `${t.name || ""} ${t.title || ""} ${t.area || ""} ${t.ownerName || ""} ${t.uid || ""}`,
+        cols: [
+          {
+            k: "tenant",
+            label: "Tenant",
+            role: "title",
+            cell: (t) => `<div class="ax-id">${avatar(t.name, t.uid, 32)}<div><b>${esc(t.name || "Tenant")}</b><small>${esc(t.email || t.uid || "")}</small></div></div>`,
+          },
+          {
+            k: "property",
+            label: "Property",
+            cell: (t) => `<div><b>${esc(t.title || "Rental property")}</b><small>${esc(t.area || "Location unavailable")}</small></div>`,
+          },
+          { k: "rent", label: "Rent", cell: (t) => naira(t.rent) },
+          { k: "status", label: "Agreement", role: "status", cell: tenantStatus },
+          { k: "start", label: "Move-in", cell: (t) => esc(dshort(parse(t.startDate))) },
+        ],
+        csv: {
+          name: "faxton-tenants",
+          head: ["Tenant", "Property", "Location", "Rent", "Agreement status", "Move-in", "Lease end"],
+          row: (t) => [t.name, t.title, t.area, t.rent, t.status || "executed", t.startDate, t.endDate],
+        },
+        drawer: (t) => ({
+          title: t.name || "Tenant",
+          sub: tenantStatus(t),
+          body: section("Tenancy details", dl([
+            ["Property", esc(t.title || "Rental property")],
+            ["Location", esc(t.area || "—")],
+            ["Tenant", esc(t.name || "—")],
+            ["Landlord", esc(t.ownerName || "—")],
+            ["Yearly rent", naira(t.rent)],
+            ["Refundable deposit", naira(t.deposit)],
+            ["Move-in", esc(dshort(parse(t.startDate)))],
+            ["Lease end", esc(dshort(parse(t.endDate)))],
+            ["Agreement", esc((t.status || "executed").replaceAll("_", " "))],
+            ["Agreement reference", esc(t.agreementId || t.id)],
+          ])),
+        }),
+        empty: {
+          icon: "home",
+          title: "No tenancy records yet",
+          hint: "Executed rental agreements appear here once both parties have signed.",
+        },
+      });
       const cfgFor = {
+        tenants: tenantCfg,
         maintenance: maintCfg,
         requests: reqCfg,
         charges: chargeCfg,
@@ -619,33 +690,86 @@ export function tenantsPage(ctx, tab = "maintenance") {
         } else {
           const a = $("#addCh", body),
             n = $("#newNote", body);
-          if (a) a.disabled = !D.tns.length;
-          if (n) n.disabled = !D.tns.length;
+          if (a) a.disabled = apiConfigured() || !D.tns.length;
+          if (n) n.disabled = apiConfigured() || !D.tns.length;
           list.setRows(rowsFor());
         }
       }
+      const reportWatchError = (error) => {
+        console.error("[Faxton] Tenant workspace data failed to load.", error);
+        bad(error);
+      };
       const un = [
         watch("maintenance", admin, me, (l) => {
           D.maint = l;
           have.maint = true;
           draw();
-        }),
-        watch("tenancies", admin, me, (l) => {
-          D.tns = l;
-          have.tns = true;
-          draw();
-        }),
+        }, reportWatchError),
         watch("records", admin, me, (l) => {
           D.recs = l;
           have.recs = true;
           draw();
-        }),
+        }, reportWatchError),
         watch("notices", admin, me, (l) => {
           D.notes = l;
           have.notes = true;
           draw();
-        }),
+        }, reportWatchError),
       ];
+      if (apiConfigured()) {
+        Promise.all([
+          st.myTenancyAgreements(),
+          st.ownerApplications(ctx.S.user).catch((error) => {
+            console.warn("[Faxton] Agreement property details could not be enriched.", error);
+            return [];
+          }),
+        ]).then(([rows, applications]) => {
+          if (!alive) return;
+          const byApplication = new Map(applications.map((application) => [application.id, application]));
+          D.tns = rows.map(toTenancyAgreementViewModel).filter(Boolean).map((agreement) => {
+            const application = byApplication.get(agreement.applicationId);
+            const start = parse(agreement.moveInDate);
+            const end = start ? new Date(start) : null;
+            if (end) {
+              end.setMonth(end.getMonth() + (agreement.leaseMonths || 12));
+              end.setDate(end.getDate() - 1);
+            }
+            return {
+              id: agreement.id,
+              agreementId: agreement.id,
+              applicationId: agreement.applicationId,
+              uid: agreement.tenantUserId,
+              ownerUid: agreement.landlordUserId,
+              name: agreement.tenantName,
+              ownerName: agreement.landlordName,
+              title: agreement.propertyTitle || application?.title || "Rental property",
+              area: application?.area || "",
+              image: application?.image || "",
+              listingId: application?.listingId || "",
+              rent: agreement.rentAmount,
+              deposit: agreement.depositAmount,
+              currency: agreement.currency,
+              startDate: agreement.moveInDate || "",
+              endDate: end ? iso(end) : "",
+              status: agreement.status,
+              createdAt: agreement.executedAt || agreement.sentForSignatureAt || new Date().toISOString(),
+            };
+          });
+          have.tns = true;
+          draw();
+        }).catch((error) => {
+          if (!alive) return;
+          have.tns = true;
+          reportWatchError(error);
+          draw();
+        });
+      } else {
+        un.push(watch("tenancies", admin, me, (l) => {
+          D.tns = l;
+          have.tns = true;
+          draw();
+        }, reportWatchError));
+      }
       ctx.S.cleanups.push(() => {
         alive = false;
         un.forEach((f) => f && f());
