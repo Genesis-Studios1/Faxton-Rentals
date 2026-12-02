@@ -1801,7 +1801,7 @@ export function addProperty(ctx, done) {
   const showStep = (index) => {
     activeStep = Math.max(0, Math.min(index, panels.length - 1));
     panels.forEach((panel, i) => { panel.hidden = i !== activeStep; });
-    $("[data-np-tab]", d.el).forEach((tab) => {
+    $$("[data-np-tab]", d.el).forEach((tab) => {
       const i = Number(tab.dataset.npTab);
       tab.classList.toggle("is-active", i === activeStep);
       tab.classList.toggle("is-done", i < activeStep);
@@ -1820,7 +1820,7 @@ export function addProperty(ctx, done) {
     d.body.scrollTo({ top: 0, behavior: "instant" });
     if (activeStep === panels.length - 1) refreshListingReview();
   };
-  $("[data-np-tab]", d.el).forEach((tab) => {
+  $$("[data-np-tab]", d.el).forEach((tab) => {
     tab.onclick = () => {
       const target = Number(tab.dataset.npTab);
       if (target < activeStep) showStep(target);
