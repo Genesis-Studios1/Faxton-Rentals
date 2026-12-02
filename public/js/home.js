@@ -98,7 +98,7 @@ export function discover(ctx) {
         <p class="hx-lead rise" style="--d:.12s">Find a rental that fits your life, in a neighbourhood you love.</p>
         <ul class="hx-ticks rise" style="--d:.18s"><li>${icon("check", 16, 2.4)} Verified agents</li><li>${icon("check", 16, 2.4)} True cost upfront</li><li>${icon("check", 16, 2.4)} Online viewings</li></ul>
       </div>
-      <div class="hx-hero-img"><img src="img/hero-hd.webp" alt="A modern white and timber home with palm trees in Lagos" width="1718" height="1386" fetchpriority="high" decoding="async"></div>
+      <div class="hx-hero-img"><picture><source media="(max-width: 700px)" srcset="img/hero.webp"><img src="img/hero-hd.webp" alt="A modern white and timber home with palm trees in Lagos" width="1718" height="1386" fetchpriority="high" decoding="async"></picture></div>
     </section>
     <form class="hx-search" id="sb" role="search" aria-label="Search homes">
       ${comboHtml({ style: "hx", id: "hxLoc", name: "area", label: "Location", ph: "Area, LGA or state", value: AREAS.find((a) => a[0] && a[0] === pr.area)?.[1] || "" })}
