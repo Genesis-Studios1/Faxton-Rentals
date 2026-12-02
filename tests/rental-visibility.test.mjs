@@ -20,9 +20,11 @@ test("My Rentals uses executed backend agreements and keeps a saved property fal
 
 test("Admin Tenants loads backend tenancy agreements rather than relying only on Firestore", () => {
   const source = read("../public/js/tenants.js");
+  const routes = read("../public/js/views.js");
   assert.match(source, /if \(apiConfigured\(\)\)/);
   assert.match(source, /st\.myTenancyAgreements\(\)/);
   assert.match(source, /toTenancyAgreementViewModel/);
+  assert.match(routes, /tenantsPage\(ctx, path\.split\("\/"\)\[2\] \|\| ""\)/);
 });
 
 test("Firestore demo listings cannot be seeded into a backend-powered app", () => {
