@@ -7608,3 +7608,7 @@ select.ax-input {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.np-step > .lx {
+  grid-column: 1 / -1;
+}
