@@ -117,6 +117,7 @@ test("renter history prefers the submitted property snapshot and exposes agreeme
   const pages = source("../public/js/pages.js");
   const applicationMapper = source("../public/js/api-rental-mapper.js");
   assert.ok(pages.includes("const l = act?.l || listings.find"));
+  assert.ok(pages.includes("application.acceptedOfferId && application.rentalState === \"reserved\""));
   assert.ok(pages.includes("l: a.l || listings.find"));
   assert.ok(pages.includes("agreement?.rentAmount"));
   assert.ok(applicationMapper.includes('rentalState: row.rentalState || snapshot.rentalState || "available"'));
