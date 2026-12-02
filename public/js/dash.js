@@ -10,6 +10,7 @@ import { createList } from "./ax-list.js";
 import { listingState, isPendingL, roleOf, emailPending } from "./admin2.js";
 import { locFields, mountLoc, listingLoc, listingLocError } from "./loc.js";
 import { updateBackendProperty, archiveBackendProperty, restoreBackendProperty } from "./api-properties.js";
+import { apiConfigured } from "./api-client.js";
 
 const {
   $,
@@ -2559,6 +2560,7 @@ function wireViews(root, vws, rerender) {
 
 // ---------- property owner and agency dashboard ----------
 const listingControls = (property) => {
+  if (!apiConfigured()) return "";
   const archived = property.status === "archived" || property.archived === true;
   return archived
     ? btn("Restore", { size: "sm", ic: "refresh", attrs: `data-restore-listing="${esc(property.id)}"` })
@@ -2694,7 +2696,7 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
     );
   const props = ls.map(
     (l) =>
-      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Rent" class="al-right"><span class="ax-money">${naira(l.price)}</span></td><td data-label="Enquiries" class="al-right num">${perL(l.id)}</td><td data-role="status" data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : l.archived ? chipFor("listing", "archived") : occupied.has(l.id) ? chipFor("listing", "occupied") : chipFor("listing", "available")}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
+      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Rent" class="al-right"><span class="ax-money">${naira(l.price)}</span></td><td data-label="Enquiries" class="al-right num">${perL(l.id)}</td><td data-role="status" data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : (l.archived || l.status === "archived") ? chipFor("listing", "archived") : occupied.has(l.id) ? chipFor("listing", "occupied") : chipFor("listing", "available")}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
   );
   const recent = [...apps].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 5);
   const html = `${verifyBanner(ctx, needsV, vst, true)}<div class="ax-attns" style="grid-template-columns:repeat(4,minmax(0,1fr))" data-t="att">${attn({ label: "Applications to review", count: apps.filter((a) => /review/i.test(a.status || "")).length, href: kind === "agency" ? "/agency" : "/portfolio", icon: "doc" })}${attn({ label: "Viewing requests", count: pv.length, href: "/portfolio", icon: "calDots" })}${attn({ label: "Maintenance requests", count: maint.filter((m) => m.status === "Open").length, href: "/tenants/maintenance", icon: "tool" })}${attn({ label: "Offers awaiting your reply", count: open.length, href: "/offers", icon: "tag" })}</div>
@@ -2755,7 +2757,7 @@ function agencyPortfolio(ctx, { ls, apps, views, offers, maint }) {
   const ranked = [...ls].sort((a, b) => countFor(b.id) - countFor(a.id)).slice(0, 8);
   const rows = ranked.map(
     (l) =>
-      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Listing"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Enquiries" class="al-right num">${countFor(l.id)}</td><td data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : l.archived ? chipFor("listing", "archived") : chipFor("listing", isActive(l) ? "available" : "occupied")}</td><td data-role="actions" class="al-right">${listingControls(l)}${btn("Manage", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) })}</td></tr>`
+      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Listing"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Enquiries" class="al-right num">${countFor(l.id)}</td><td data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : (l.archived || l.status === "archived") ? chipFor("listing", "archived") : chipFor("listing", isActive(l) ? "available" : "occupied")}</td><td data-role="actions" class="al-right">${listingControls(l)}${btn("Manage", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) })}</td></tr>`
   );
   const recent = [...apps].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 5);
   const portfolioTable = miniTable(
