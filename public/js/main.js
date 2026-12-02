@@ -1766,7 +1766,9 @@ async function askNotifications() {
     console.warn("[Faxton] Push notifications unavailable", e);
     return null;
   });
-  if (!push?.pushAvailable() || !S.user) return;
+  const pushReady = !!push?.pushAvailable();
+  const browserReady = "Notification" in window;
+  if ((!pushReady && !browserReady) || !S.user) return;
   const k = "notif_" + S.user.uid;
   try {
     if (localStorage.getItem(k)) return;
@@ -1775,15 +1777,24 @@ async function askNotifications() {
     return;
   }
   const m = modal(
-    `<div class="so-pop"><span class="vf-ic">${icon("bell", 30)}</span><h2>Turn on notifications?</h2><p class="muted">Get alerts for new messages, viewing confirmations and account updates, so you never miss a reply.</p><div class="so-act"><button class="btn" id="nfNo">Not now</button><button class="btn primary" id="nfYes">Turn on</button></div></div>`
+    `<div class="so-pop"><span class="vf-ic">${icon("bell", 30)}</span><h2>Turn on notifications?</h2><p class="muted">Get alerts for new messages, rental offers, viewing confirmations and account updates. Full background push alerts depend on your device and Faxton's push setup.</p><div class="so-act"><button class="btn" id="nfNo">Not now</button><button class="btn primary" id="nfYes">Turn on</button></div></div>`
   );
   $("#nfNo", m.el).onclick = () => m.close();
   $("#nfYes", m.el).onclick = async () => {
     m.close();
-    const granted = await push.requestPushPermission();
+    let granted = false;
+    try {
+      if (pushReady) {
+        granted = await push.requestPushPermission();
+      } else {
+        granted = (await Notification.requestPermission()) === "granted";
+      }
+    } catch {}
     toast(
       granted
-        ? "Notifications are on."
+        ? pushReady
+          ? "Push notifications are on."
+          : "Browser notifications are on. Full background alerts will be available after Faxton's push service is configured."
         : "Notifications could not be enabled. You can try again in your device or browser settings."
     );
   };
