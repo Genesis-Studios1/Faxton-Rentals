@@ -249,9 +249,32 @@ const ACTIVE = (s) => /approved|active/i.test(s);
 const addYear = (isoStr) => { const d = new Date(isoStr + "T00:00:00"); if (isNaN(d)) return null; const e = new Date(d); e.setFullYear(e.getFullYear() + 1); e.setDate(e.getDate() - 1); return [d, e]; };
 const dlong = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const dshort = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const applicationListingSnapshot = (a) => {
+  const s = a.listingSnapshot || {};
+  const image = s.image || a.image || "";
+  return {
+    id: a.listingId || a.id,
+    title: s.title || a.title || "Rental property",
+    area: s.area || a.area || "",
+    city: s.city || a.city || "",
+    thumb: image,
+    images: image ? [image] : [],
+    price: Number(a.rent ?? s.price ?? 0) || 0,
+    service: Number(s.service ?? a.service ?? 0) || 0,
+    deposit: Number(s.deposit ?? a.deposit ?? 0) || 0,
+    beds: s.beds ?? a.beds ?? null,
+    baths: s.baths ?? a.baths ?? null,
+    sqm: s.sqm ?? a.sqm ?? null,
+    agent: s.agent || a.agent || { name: "Property agent" },
+    ownerUid: a.ownerUid || null,
+    available: false
+  };
+};
+
 async function tenancy(ctx) {
   const [apps, listings] = await Promise.all([st.myApplications(ctx.S.user), st.getListings()]);
-  const act = apps.find((a) => ACTIVE(a.status)) || null, l = (act && listings.find((x) => x.id === act.listingId)) || null;
+  const act = apps.find((a) => ACTIVE(a.status)) || null;
+  const l = act ? listings.find((x) => x.id === act.listingId) || applicationListingSnapshot(act) : null;
   return { apps, listings, act, l };
 }
 
