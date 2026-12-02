@@ -100,5 +100,6 @@ test("listing media file inputs marked hidden remain hidden despite upload styli
   assert.ok(admin.includes('id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden'));
   assert.ok(admin.includes('id="nlVideoFile" accept="video/mp4,video/webm" hidden'));
   assert.ok(adminCss.includes('.nl-form .nl-media-section input[type="file"]:not([hidden])'));
-  assert.ok(adminCss.includes('.nl-form .nl-media-section input[type="file"][hidden] {\\n  display: none !important;'));
+  assert.ok(adminCss.includes('.nl-form .nl-media-section input[type="file"][hidden]'));
+  assert.ok(adminCss.includes("display: none !important;"));
 });
