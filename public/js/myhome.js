@@ -24,7 +24,22 @@ const rel = (n) => (n < 0 ? `${-n} day${n === -1 ? "" : "s"} overdue` : n === 0 
 export async function detectTenant(user) {
   const apps = await st.myApplications(user), app = apps.find((a) => ACTIVE(a.status));
   if (!app) return null;
-  const l = (await st.getListing(app.listingId).catch(() => null)) || { id: app.listingId, title: app.title, area: app.area, city: "", images: [app.image], thumb: app.image, price: app.rent || 0, service: 0, deposit: 0, agent: { name: "Your landlord" } };
+  const snapshot = app.listingSnapshot || {};
+  const image = snapshot.image || app.image || "";
+  const l = (await st.getListing(app.listingId).catch(() => null)) || {
+    id: app.listingId, title: snapshot.title || app.title || "Rental property",
+    area: snapshot.area || app.area || "", city: snapshot.city || app.city || "",
+    images: image ? [image] : [], thumb: image,
+    price: Number(app.rent ?? snapshot.price ?? 0) || 0,
+    service: Number(snapshot.service ?? app.service ?? 0) || 0,
+    deposit: Number(snapshot.deposit ?? app.deposit ?? 0) || 0,
+    beds: snapshot.beds ?? app.beds ?? null,
+    baths: snapshot.baths ?? app.baths ?? null,
+    sqm: snapshot.sqm ?? app.sqm ?? null,
+    ownerUid: app.ownerUid || null,
+    agent: snapshot.agent || app.agent || { name: "Your landlord" },
+    available: false
+  };
   const start = parse(app.moveIn) || new Date(new Date().toDateString()), end = new Date(start); end.setFullYear(end.getFullYear() + 1); end.setDate(end.getDate() - 1);
   return { app, l, id: app.id, start, end, rent: app.rent || l.price, ownerUid: app.ownerUid || l.ownerUid || null };
 }
