@@ -885,6 +885,10 @@ export function setupPage(ctx) {
         error = $("#obp-error", root),
         next = $("#obp-next", root),
         back = $("#obp-back", root);
+      const birthDateField = $("#dob", form);
+      if (birthDateField && profile.dateOfBirth && !birthDateField.value) {
+        birthDateField.value = profile.dateOfBirth;
+      }
       const progress = $("#obp-progress", root),
         fill = $("#obp-progress-fill", root);
       const panelsEls = selectAll("[data-ob-panel]", root);
