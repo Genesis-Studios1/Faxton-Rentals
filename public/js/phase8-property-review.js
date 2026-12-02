@@ -27,19 +27,24 @@ const errorText = (error) => String(error?.message || "Something went wrong. Ple
 const money = (amount, currency, period) => {
   const value = Number(amount);
   if (!Number.isFinite(value)) return "Price not set";
+  const periodLabel = ({
+    yearly: "year",
+    annual: "year",
+    monthly: "month",
+    weekly: "week",
+    daily: "day",
+    per_year: "year",
+    per_month: "month",
+  })[String(period || "").toLowerCase()] || String(period || "").replaceAll("_", " ");
+  const suffix = periodLabel ? ` / ${periodLabel}` : "";
   try {
-    return (
-      new Intl.NumberFormat("en-NG", {
-        style: "currency",
-        currency: currency || "NGN",
-        maximumFractionDigits: 0,
-      }).format(value) + (period ? ` / ${period.replaceAll("_", " ")}` : "")
-    );
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: currency || "NGN",
+      maximumFractionDigits: 0,
+    }).format(value) + suffix;
   } catch {
-    return (
-      `${currency || "NGN"} ${value.toLocaleString("en-NG")}` +
-      (period ? ` / ${period.replaceAll("_", " ")}` : "")
-    );
+    return `${currency || "NGN"} ${value.toLocaleString("en-NG")}${suffix}`;
   }
 };
 
