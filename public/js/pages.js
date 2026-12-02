@@ -902,7 +902,8 @@ export async function documentsPage(ctx) {
             b.disabled = false;
           }
         };
-      };      };
+      };
+      };
       fileInput.onchange = async () => {
         const file = fileInput.files?.[0];
         fileInput.value = "";
