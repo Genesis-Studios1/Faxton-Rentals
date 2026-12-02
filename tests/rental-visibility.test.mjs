@@ -10,18 +10,18 @@ test("Admin listings defaults to all statuses so published properties remain vis
   assert.match(source, /id="propertyRowsHeading">All listings<\/h2>/);
 });
 
-test("My Rentals uses executed backend agreements and keeps a saved property fallback", () => {
+test("My Rentals shows approved applications while keeping executed agreements authoritative", () => {
   const source = read("../public/js/pages.js");
   assert.match(source, /st\.myTenancyAgreements\(\)/);
   assert.match(source, /item\?\.status === "executed"/);
-  assert.match(source, /liveListing \|\| act\?\.l/);
-  assert.match(source, /propertyTitle \|\| act\?\.title/);
   assert.match(source, /apps\.find\(\(item\) => item\.status === "Approved"\)/);
+  assert.match(source, /liveListing \|\| act\.l/);
+  assert.match(source, /agreement\?\.propertyTitle \|\| act\.title/);
   assert.match(source, /rentalStatus = agreement \? "active" : act \? "agreement_pending"/);
   assert.match(source, /Approved · agreement pending/);
 });
 
-test("Admin Tenants loads backend tenancy agreements rather than relying only on Firestore", () => {
+test("Admin Tenants loads backend agreements and approved applications", () => {
   const source = read("../public/js/tenants.js");
   const routes = read("../public/js/views.js");
   assert.match(source, /if \(apiConfigured\(\)\)/);
