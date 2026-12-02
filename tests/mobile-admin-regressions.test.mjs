@@ -103,3 +103,41 @@ test("listing media file inputs marked hidden remain hidden despite upload styli
   assert.ok(adminCss.includes('.nl-form .nl-media-section input[type="file"][hidden]'));
   assert.ok(adminCss.includes("display: none !important;"));
 });
+
+test("backend-mode admin overview and review queue read the Neon property source", () => {
+  const dashboard = source("../public/js/dash.js");
+  const admin = source("../public/js/admin2.js");
+  assert.ok(dashboard.includes('listBackendAdminProperties({ limit: 50, offset: 0 })'));
+  assert.ok(dashboard.includes("!apiConfigured() && !ls.length && st.demoMode()"));
+  assert.ok(admin.includes('listBackendAdminProperties({ limit: 50, offset: 0 })'));
+  assert.ok(admin.includes('btn("Open listings"'));
+});
+
+test("renter history prefers the submitted property snapshot and exposes agreement progress", () => {
+  const pages = source("../public/js/pages.js");
+  const applicationMapper = source("../public/js/api-rental-mapper.js");
+  assert.ok(pages.includes("const l = act?.l || listings.find"));
+  assert.ok(pages.includes("l: a.l || listings.find"));
+  assert.ok(pages.includes("agreement?.rentAmount"));
+  assert.ok(applicationMapper.includes('rentalState: row.rentalState || snapshot.rentalState || "available"'));
+});
+
+test("rental dashboards distinguish available, reserved and rented properties", () => {
+  const dashboard = source("../public/js/dash.js");
+  const status = source("../public/js/ax.js");
+  assert.ok(dashboard.includes('if (l.rentalState === "reserved") return chipFor("listing", "reserved")'));
+  assert.ok(dashboard.includes('if (l.rentalState === "rented") return chipFor("listing", "rented")'));
+  assert.ok(status.includes('reserved: ["warn", "Reserved"]'));
+  assert.ok(status.includes('rented: ["info", "Rented"]'));
+});
+
+test("agreement preparation accepts an existing live agreement and exposes safe cancellation", () => {
+  const api = source("../public/js/api-tenancy.js");
+  const store = source("../public/js/store.js");
+  const page = source("../public/js/tenancy.js");
+  assert.ok(api.includes('["draft", "awaiting_signatures", "executed"].includes(result.status)'));
+  assert.ok(api.includes("cancelBackendTenancyAgreement"));
+  assert.ok(store.includes("cancelTenancyAgreement"));
+  assert.ok(page.includes('data-cancel="'));
+  assert.ok(page.includes("The property will become available again"));
+});
