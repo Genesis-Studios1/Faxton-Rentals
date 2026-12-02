@@ -973,6 +973,9 @@ async function ensureProfile(u, extra = {}) {
         }
         return { profile, created: false };
       }
+      if (!intent.dateOfBirth) {
+        throw Object.assign(new Error("To create a new Google account, choose Create account and enter your date of birth first."), { code: "app/age-required" });
+      }
       if (!isAtLeast18(intent.dateOfBirth)) {
         throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
       }
