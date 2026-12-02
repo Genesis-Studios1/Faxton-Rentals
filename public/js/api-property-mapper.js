@@ -34,6 +34,8 @@ export function toListingViewModel(property) {
     legalFeePercent: asNumber(property.legalFeePercent),
     listingMode: property.listingMode,
     status: property.status === "published" ? "active" : property.status,
+    rentalState: property.rentalState || "available",
+    available: property.status === "published" && (property.rentalState || "available") === "available",
     price: asNumber(property.priceAmount),
     currency: String(property.currency || "NGN"),
     pricePeriod: property.pricePeriod || "monthly",
