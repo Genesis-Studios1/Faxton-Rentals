@@ -168,12 +168,8 @@ let armed = null,
 function lockScreen(user, logout) {
   if (showing) return;
   showing = true;
-  // Opening the app: the Faxton splash plays first, and the lock waits underneath it (so nothing of the app shows when the splash leaves).
-  const sp = document.getElementById("splash"),
-    waitSplash =
-      !!sp && sp.isConnected && !document.documentElement.classList.contains("no-splash");
   const el = document.createElement("div");
-  el.className = "lk-ov" + (waitSplash ? " lk-wait" : " lk-fade");
+  el.className = "lk-ov lk-fade";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
   el.setAttribute("aria-label", "Locked");
@@ -211,19 +207,7 @@ function lockScreen(user, logout) {
     done();
     await logout();
   };
-  if (!waitSplash) return void setTimeout(go, 250);
-  let freed = false;
-  const free = () => {
-    if (freed || !el.isConnected) return;
-    freed = true;
-    el.classList.remove("lk-wait");
-    setTimeout(go, 300);
-  };
-  if (sp.classList.contains("leave")) setTimeout(free, 1000);
-  else {
-    document.addEventListener("splash-done", () => setTimeout(free, 1000), { once: true });
-    setTimeout(free, 12000);
-  }
+  setTimeout(go, 250);
 }
 // Call after sign-in: locks now (the app was just opened), then again as the chosen option says.
 export function arm(user, logout) {
