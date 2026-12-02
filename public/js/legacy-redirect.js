@@ -1,8 +1,13 @@
 (() => {
   const hash = window.location.hash || "";
   const host = window.location.hostname.toLowerCase();
-  const appHost = host === "faxton-rentals.web.app" || host === "faxton-rentals.firebaseapp.com";
-  const appRoot = appHost && window.location.pathname === "/";
+  const appHosts = new Set([
+    "faxton-rentals.web.app",
+    "faxton-rentals.firebaseapp.com",
+    "faxton-rentals-staging.web.app",
+    "faxton-rentals-staging.firebaseapp.com",
+  ]);
+  const appRoot = appHosts.has(host) && window.location.pathname === "/";
   if (!appRoot && !hash.startsWith("#/")) return;
 
   const target = new URL("/app/", window.location.origin);
