@@ -384,12 +384,23 @@ service cloud.firestore {
     // ---- After-rent: the tenant's My Home dashboard ----
     // One record per approved application: lease dates, renewal and move-out requests, and the owner's replies.
     match /tenancies/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+      // Renters may initialise their own tenancy after approval.
+      allow create: if (signedIn() && request.resource.data.uid == request.auth.uid
         && exists(/databases/$(database)/documents/applications/$(id))
         && get(/databases/$(database)/documents/applications/$(id)).data.uid == request.auth.uid
         && get(/databases/$(database)/documents/applications/$(id)).data.status in ['Approved', 'Active']
         && request.resource.data.get('ownerUid', null) == get(/databases/$(database)/documents/applications/$(id)).data.get('ownerUid', null)
-        && request.resource.data.keys().size() <= 20 && short(request.resource.data.title, 200);
+        && request.resource.data.get('listingId', '') == get(/databases/$(database)/documents/applications/$(id)).data.get('listingId', '')
+        && request.resource.data.keys().size() <= 20 && short(request.resource.data.title, 200))
+        // Admins may initialise the same record when they approve the application, so the Tenants console is not
+        // dependent on the renter opening My Home first.
+        || (isAdmin()
+          && exists(/databases/$(database)/documents/applications/$(id))
+          && get(/databases/$(database)/documents/applications/$(id)).data.uid == request.resource.data.uid
+          && get(/databases/$(database)/documents/applications/$(id)).data.status in ['Approved', 'Active']
+          && request.resource.data.get('ownerUid', null) == get(/databases/$(database)/documents/applications/$(id)).data.get('ownerUid', null)
+          && request.resource.data.get('listingId', '') == get(/databases/$(database)/documents/applications/$(id)).data.get('listingId', '')
+          && request.resource.data.keys().size() <= 20 && short(request.resource.data.title, 200));
       allow read: if owns() || ownsListing() || isAdmin();
       allow update: if (owns() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['renewal', 'moveOut', 'updatedAt']))
         || ((ownsListing() || isAdmin()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'updatedAt']));
