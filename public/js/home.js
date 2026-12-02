@@ -198,6 +198,15 @@ async function paintHome(ctx, root, pr) {
     return;
   }
   if (!grid.isConnected) return;
+  if (all?.failed) {
+    grid.innerHTML = emptyState({
+      ic: "info",
+      title: "Homes are temporarily unavailable",
+      text: "We couldn't reach the listings service. Your account is fine; try again in a moment.",
+      actions: [["#/", "Try again", true]],
+    });
+    return;
+  }
   // homes that match the saved rental preferences come first
   const score = (l) =>
     (pr.area && (l.area + " " + l.city).toLowerCase().includes(pr.area) ? 2 : 0) +

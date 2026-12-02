@@ -1,7 +1,7 @@
-// Onboarding, sign up / log in and forgot password. One responsive layout for phones and desktops.
-// Styling lives in css/auth.css (classes au-*, ob2-*). Behaviour that other code relies on is kept:
+// Account setup, sign up / log in and forgot password. One responsive layout for phones and desktops.
+// Styling lives in css/auth.css (classes au-* and obp-*). Behaviour that other code relies on is kept:
 // ids #f #err #email #password #name #terms #remember #forgot #google #avBtn #avFile, [data-role] tabs, the signupDraft in sessionStorage.
-import { $, $$, esc, icon, logoMark } from "./ui.js";
+import { $, esc, icon, logoMark } from "./ui.js";
 import { GOOGLE, EMAIL_RE, authErr, strength, fieldHtml, fieldError } from "./authkit.js";
 import {
   ROLE_INFO,
@@ -18,6 +18,9 @@ import { locFields, mountLoc, resFields } from "./loc.js";
 import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
 import { toBackendOnboardingPayload } from "./api-onboarding-mapper.js";
+const selectAll = (selector, root = document) => [...root.querySelectorAll(selector)];
+const logoLink = (cls = "", href = "#/") =>
+  `<a class="${cls}" href="${href}" aria-label="Faxton Rentals">${logoMark()}<span class="logo-word"><b>Faxton</b> Rentals</span></a>`;
 
 const ROLES = ["renter", "landlord", "agency", "agent"];
 const ROLE_ICON = { renter: "search", landlord: "home", agency: "building", agent: "handshake" };
@@ -39,107 +42,6 @@ const safeSet = (k, v, s = sessionStorage) => {
     s.setItem(k, v);
   } catch {}
 };
-const logoLink = (cls = "", href = "#/") =>
-  `<a class="${cls}" href="${href}" aria-label="Faxton Rentals">${logoMark()}<span class="logo-word"><b>Faxton</b> Rentals</span></a>`;
-
-// ---------- onboarding (3 screens) ----------
-const OB = [
-  {
-    eyebrow: "Find your space",
-    h1: "A home that fits<br>your life.",
-    lead: "Explore rental homes across Nigeria. Find the space that feels right for you.",
-    img: "ob-1",
-    alt: "A modern white and timber duplex surrounded by palms",
-    cta: "Continue",
-    next: "#/onboarding/2",
-    chip: `<span class="ob2-chip-ic">${icon("pin", 18, 1.8)}</span><span><b>Lekki, Lagos</b></span>`,
-    feats: [
-      ["search", "Search by neighbourhood", "Find homes in your preferred locations"],
-      ["sliders3", "Filter by budget and bedrooms", "Narrow down to what suits you"],
-      ["heart", "Save your favourite homes", "Keep track of places you love"],
-    ],
-  },
-  {
-    eyebrow: "See it for yourself",
-    h1: "Find a time.<br>Take a tour.",
-    lead: "Speak with an agent and book a viewing from their available times.",
-    img: "ob-2",
-    alt: "A bright living room with a view over the Lagos skyline",
-    cta: "Continue",
-    next: "#/onboarding/3",
-    chip: `<span class="ob2-chip-ic ok">${icon("check", 18, 2.4)}</span><span><b>Viewing confirmed</b><small>Saturday, 10:00 AM</small></span>`,
-    feats: [
-      ["cal", "Choose an available slot", "Pick a time that works for you"],
-      ["msg", "Chat before your visit", "Ask questions and confirm details"],
-      ["list", "Keep track of your viewings", "All your visits in one place"],
-    ],
-  },
-  {
-    eyebrow: "Make yourself at home",
-    h1: "Your rental life,<br>all in one place.",
-    lead: "Keep your applications, documents and conversations together.",
-    img: "ob-3",
-    alt: "A dining room with a city view",
-    cta: "Get started",
-    next: "#/signup",
-    chip: `<span class="ob2-chip-ic">${icon("doc", 18, 1.8)}</span><span><b>My rental</b><small>Application approved</small></span>`,
-    feats: [
-      ["doc", "Track your rental application", "See every step of your progress"],
-      ["folder", "Access your tenancy documents", "Agreements and receipts, safely stored"],
-      ["chatdots", "Stay connected with your agent", "Messages and updates in one place"],
-    ],
-  },
-];
-export function onboarding(ctx, n) {
-  const s = OB[n - 1],
-    back = n > 1 ? `#/onboarding/${n - 1}` : null;
-  const html = `<div class="ob2" data-step="${n}">
-    <header class="ob2-head"><div class="ob2-in">${logoLink("ob2-logo", "#/onboarding/1")}<a class="ob2-skip" href="#/login">Skip ${icon("arrow", 18, 1.8)}</a></div></header>
-    <main class="ob2-main ob2-in" id="obMain" aria-labelledby="obH">
-      <section class="ob2-text">
-        <p class="ob2-eyebrow">${s.eyebrow}</p><h1 id="obH">${s.h1}</h1><p class="ob2-lead">${s.lead}</p>
-        <ul class="ob2-feats">${s.feats.map(([ic, t, d]) => `<li><span class="ob2-fi">${icon(ic, 22, 1.7)}</span><span class="ob2-ft"><b>${t}</b><small>${d}</small></span><span class="ob2-ch" aria-hidden="true">${icon("chevR", 18, 1.8)}</span></li>`).join("")}</ul>
-        ${n === 3 ? `<p class="ob2-have">Already have an account? <a href="#/login">Sign in</a></p>` : ""}
-      </section>
-      <figure class="ob2-img"><img src="img/${s.img}.webp" alt="${esc(s.alt)}" ${n === 1 ? "" : 'loading="eager"'} decoding="async"><figcaption class="ob2-chip">${s.chip}</figcaption></figure>
-    </main>
-    <footer class="ob2-foot"><div class="ob2-in ob2-foot-in">
-      ${back ? `<a class="ob2-btn back" href="${back}">${icon("left", 18, 1.8)} Back</a>` : `<span class="ob2-btn back off" aria-disabled="true">${icon("left", 18, 1.8)} Back</span>`}
-      <div class="ob2-prog" role="img" aria-label="Step ${n} of 3"><div class="ob2-bars">${[1, 2, 3].map((i) => `<i class="${i === n ? "on" : i < n ? "done" : ""}"></i>`).join("")}</div><span class="num">0${n} / 03</span></div>
-      <a class="ob2-btn cta" href="${s.next}">${s.cta} ${icon("arrow", 18, 1.9)}</a></div></footer></div>`;
-  return {
-    full: true,
-    title: "Welcome",
-    html,
-    mount(root) {
-      // Swipe left or right to move between the three screens on a phone.
-      const m = $("#obMain", root);
-      let x0 = 0,
-        y0 = 0;
-      m.addEventListener(
-        "touchstart",
-        (e) => {
-          x0 = e.touches[0].clientX;
-          y0 = e.touches[0].clientY;
-        },
-        { passive: true }
-      );
-      m.addEventListener(
-        "touchend",
-        (e) => {
-          const t = e.changedTouches[0],
-            dx = t.clientX - x0,
-            dy = t.clientY - y0;
-          if (Math.abs(dx) < 70 || Math.abs(dy) > 50) return;
-          if (dx < 0) ctx.go(s.next);
-          else if (back) ctx.go(back);
-        },
-        { passive: true }
-      );
-    },
-  };
-}
-
 // ---------- sign up / log in ----------
 export function authPage(ctx, mode) {
   const login = mode === "login",
@@ -258,7 +160,7 @@ export function authPage(ctx, mode) {
         xtra = $("#xtra", root);
       const gatherDetails = () => {
         const o = {};
-        $$("#xtraBody input, #xtraBody select", root).forEach((i) => (o[i.id] = i.value));
+        selectAll("#xtraBody input, #xtraBody select", root).forEach((i) => (o[i.id] = i.value));
         return o;
       };
       const paintRole = (restore) => {
@@ -276,7 +178,7 @@ export function authPage(ctx, mode) {
       const setRole = (r, { focus = false, silent = false } = {}) => {
         if (!login && xtra && !xtra.hidden) store[role] = gatherDetails();
         role = r;
-        $$("[data-role]", root).forEach((b) => {
+        selectAll("[data-role]", root).forEach((b) => {
           const on = b.dataset.role === r;
           b.setAttribute("aria-selected", on);
           b.tabIndex = on ? 0 : -1;
@@ -288,9 +190,9 @@ export function authPage(ctx, mode) {
           if (login) safeSet("loginRole", r);
           else keep();
         }
-        if (!login) $$("#xtraBody input", root).forEach(bindField);
+        if (!login) selectAll("#xtraBody input", root).forEach(bindField);
       };
-      $$("[data-role]", root).forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
+      selectAll("[data-role]", root).forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
       $("#roles", root).addEventListener("keydown", (e) => {
         const i = ROLES.indexOf(role),
           k = e.key;
@@ -422,16 +324,16 @@ export function authPage(ctx, mode) {
         const r = checkDetails(role, rawDetails());
         fieldError(root, id, r.all?.[id] || "");
       };
-      $$(".au-fields input, .au-fields select", root).forEach(bindField);
+      selectAll(".au-fields input, .au-fields select", root).forEach(bindField);
       form.addEventListener("input", keepSoon);
       form.addEventListener("change", keepSoon);
       addEventListener("pagehide", keep);
-      $$("a.au-link[href='#/terms'], a.au-link[href='#/privacy']", root).forEach((a) =>
+      selectAll("a.au-link[href='#/terms'], a.au-link[href='#/privacy']", root).forEach((a) =>
         a.addEventListener("click", keep)
       );
 
       // ----- password: show/hide, caps lock, strength -----
-      $$("[data-eye]", root).forEach(
+      selectAll("[data-eye]", root).forEach(
         (b) =>
           (b.onclick = () => {
             const i = $("#" + b.dataset.eye, root),
@@ -459,7 +361,7 @@ export function authPage(ctx, mode) {
           const s = strength(pw.value, { email: $("#email", root).value });
           meter.dataset.s = s.score;
           label.textContent = s.label ? `Password strength: ${s.label}` : "";
-          $$("li", req).forEach((li) => li.classList.toggle("ok", !!s.checks[li.dataset.k]));
+          selectAll("li", req).forEach((li) => li.classList.toggle("ok", !!s.checks[li.dataset.k]));
           req.classList.toggle("on", !!pw.value);
           hint.hidden = !!pw.value;
         };
@@ -559,13 +461,13 @@ export function authPage(ctx, mode) {
       setRole(role, { silent: true });
       if (!login && draft.country && $("#country", root)) $("#country", root).value = draft.country;
       if (!login && draft.city && $("#city", root)) $("#city", root).value = draft.city;
-      $$("#xtraBody input", root).forEach(bindField);
+      selectAll("#xtraBody input", root).forEach(bindField);
 
       // ----- sending -----
       const setBusy = (on, which) => {
         busy = on;
         form.setAttribute("aria-busy", on);
-        $$("button", form).forEach((b) => {
+        selectAll("button", form).forEach((b) => {
           if (b.id === "submit" || b.id === "google" || b.classList.contains("au-tab"))
             b.disabled = on;
         });
@@ -880,6 +782,54 @@ function setupPanels(role) {
 
 // Required post-signup setup. Signup already collected the user's name, email and password,
 // so those fields are deliberately not repeated here.
+const setupArt = (role, step) => {
+  const scenes = {
+    renter: [
+      ["Find your next place", "A home that fits your plans."],
+      ["Choose your neighbourhood", "Get closer to the places that matter."],
+      ["Make your shortlist", "Compare homes with confidence."],
+      ["Your everyday essentials", "Keep the details that matter in view."],
+      ["Ready to explore", "Your next chapter starts here."],
+    ],
+    landlord: [
+      ["Meet your next tenant", "Set up a trusted owner profile."],
+      ["Put your property on the map", "Help renters find the right location."],
+      ["Show what makes it special", "Capture the details renters look for."],
+      ["Set the rental expectations", "Keep your listing clear from the start."],
+      ["Your property journey", "You're nearly ready to list."],
+    ],
+    agent: [
+      ["Build your professional profile", "Help clients know who they're working with."],
+      ["Know your market", "Show the areas where you can help."],
+      ["Bring your experience forward", "Make your expertise easy to understand."],
+      ["Stay connected", "A few details help us tailor your workspace."],
+    ],
+    agency: [
+      ["Introduce your business", "Give your agency a strong first impression."],
+      ["Show where you work", "Help clients find your services."],
+      ["Highlight your services", "Tell people what your team does best."],
+      ["Almost ready to grow", "One final detail before your workspace opens."],
+    ],
+  };
+  const copy = (scenes[role] || scenes.renter)[step] || ["A better rental experience", "A few details make Faxton work better for you."];
+  const palettes = [["#d8f2e6", "#168a68"], ["#e5f3ea", "#137d5f"], ["#cdebdc", "#087b55"], ["#eaf6ef", "#168a68"], ["#d8f2e6", "#168a68"]];
+  const [wash, accent] = palettes[step % palettes.length];
+  const building = role === "agency" || role === "agent";
+  return `<div class="obp-art" role="img" aria-label="${copy[0]}. ${copy[1]}">
+    <div class="obp-art-copy"><span>YOUR FAXTON JOURNEY</span><b>${copy[0]}</b><small>${copy[1]}</small></div>
+    <svg class="obp-art-scene" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
+      <circle cx="225" cy="42" r="27" fill="${accent}" opacity=".13"/>
+      <path d="M15 166c38-20 69-18 103-2 42 20 78 14 112-2 23-11 39-10 55-1v29H15z" fill="${accent}" opacity=".12"/>
+      <rect x="43" y="77" width="214" height="93" rx="13" fill="#fff" stroke="${accent}" stroke-opacity=".25" stroke-width="2"/>
+      ${building ? `<rect x="69" y="48" width="162" height="122" rx="9" fill="${wash}" stroke="${accent}" stroke-width="2"/><path d="M87 66h29v28H87zm49 0h29v28h-29zm49 0h29v28h-29z" fill="#fff" stroke="${accent}" stroke-opacity=".35"/><path d="M132 123h36v47h-36z" fill="${accent}" opacity=".8"/>` : `<path d="M58 91 150 30l92 61" fill="${wash}" stroke="${accent}" stroke-width="3" stroke-linejoin="round"/><path d="M78 86v84h144V86" fill="${wash}" stroke="${accent}" stroke-width="2"/><rect x="130" y="113" width="39" height="57" rx="4" fill="${accent}" opacity=".82"/><rect x="91" y="104" width="24" height="25" rx="3" fill="#fff" stroke="${accent}" stroke-opacity=".4"/><rect x="185" y="104" width="24" height="25" rx="3" fill="#fff" stroke="${accent}" stroke-opacity=".4"/>`}
+      <path d="M28 167h244" stroke="${accent}" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+      <circle cx="258" cy="66" r="6" fill="${accent}"/><circle cx="34" cy="54" r="4" fill="${accent}" opacity=".55"/>
+      <path d="M21 140c7-17 17-17 24 0m-17 0v26m17-26v26" fill="none" stroke="${accent}" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+    </svg>
+    <span class="obp-art-tag"><i></i> A smoother way to rent</span>
+  </div>`;
+};
+
 export function setupPage(ctx) {
   const profile = ctx.S.profile || {};
   const role = profile.role || "renter";
@@ -895,7 +845,7 @@ export function setupPage(ctx) {
   const panelHtml = panels
     .map(
       (p, i) =>
-        `<section class="obp-section" data-ob-panel="${i}" ${i === current ? "" : "hidden"}><h2>${p.title}</h2><p class="obp-hint">${p.hint}</p>${p.html}</section>`
+        `<section class="obp-section" data-ob-panel="${i}" ${i === current ? "" : "hidden"}><div class="obp-step-art">${setupArt(role, i)}</div><h2>${p.title}</h2><p class="obp-hint">${p.hint}</p>${p.html}</section>`
     )
     .join("");
   const html = `<main class="obp-page"><header class="obp-head">${logoLink("obp-logo", "#/")}<span class="obp-step" id="obp-progress">STEP ${current + 1} OF ${panels.length}</span></header>
@@ -916,13 +866,13 @@ export function setupPage(ctx) {
         back = $("#obp-back", root);
       const progress = $("#obp-progress", root),
         fill = $("#obp-progress-fill", root);
-      const panelsEls = $$("[data-ob-panel]", root);
+      const panelsEls = selectAll("[data-ob-panel]", root);
       const say = (m) => {
         error.textContent = m || "";
       };
       const allValues = () => {
         const data = {};
-        $$("[name]", form).forEach((el) => {
+        selectAll("[name]", form).forEach((el) => {
           if (el.type === "checkbox") {
             data[el.name] ||= [];
             if (el.checked) data[el.name].push(el.value);
@@ -932,7 +882,7 @@ export function setupPage(ctx) {
       };
       const restore = () => {
         Object.entries(draft).forEach(([name, value]) => {
-          const els = $$("[name]", form).filter((el) => el.name === name);
+          const els = selectAll("[name]", form).filter((el) => el.name === name);
           els.forEach((el) => {
             if (el.type === "checkbox")
               el.checked = Array.isArray(value) && value.includes(el.value);
@@ -998,7 +948,7 @@ export function setupPage(ctx) {
         if (
           role === "agency" &&
           current === 2 &&
-          !$$('input[name="businessService"]:checked', active).length
+          !selectAll('input[name="businessService"]:checked', active).length
         ) {
           say("Select at least one service your business provides.");
           return false;

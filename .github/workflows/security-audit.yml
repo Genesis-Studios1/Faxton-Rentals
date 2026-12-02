@@ -1,0 +1,32 @@
+name: Security audit and web app validation
+
+on:
+  push:
+    branches: [security/audit-hardening]
+  pull_request:
+    branches: [chore/readable-code-staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+      - name: Install locked Firestore test dependencies
+        working-directory: tests/rules
+        run: npm ci --ignore-scripts
+      - name: Check dependency advisories
+        working-directory: tests/rules
+        run: npm audit --audit-level=high
+      - name: Run app regression tests
+        run: node --test --test-concurrency=1 tests/*.test.mjs
+      - name: Run Firestore security-rule tests
+        run: npm run test:rules
+      - name: Parse browser JavaScript modules
+        run: find public/js -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do node --input-type=module --check < "$file"; done

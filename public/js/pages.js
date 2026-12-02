@@ -714,7 +714,13 @@ export async function documentsPage(ctx) {
     ];
   return {
     title: "My documents",
-    html: `<div class="rf">${rentalsNav("/documents")}${pageHead("My rentals", "My documents", "Agreements, receipts and ID for your rentals, kept private to you.", `<button class="btn primary" id="upBtn">${icon("upload", 18)} Add a document</button><input type="file" id="up" accept=".pdf,image/*" hidden>`)}
+    html: `<div class="rf">${rentalsNav("/documents")}${pageHead("My rentals", "My documents", "Agreements, receipts and ID for your rentals, kept private to you.", `<button class="btn primary" id="upBtn">${icon("upload", 18)} Add a document</button>`)}
+    <div class="rf-upload-drop" id="docDrop" role="group" aria-label="Add a private document" tabindex="0">
+      <span class="rf-upload-drop-ic">${icon("upload-cloud", 25)}</span>
+      <div class="rf-upload-drop-copy"><b>Drop a document or photo here</b><small>PDF up to 700 KB · JPG, PNG or WebP photos are resized automatically</small><span id="docFileName" role="status" aria-live="polite">No file selected</span></div>
+      <button type="button" class="btn sm" id="docChoose">${icon("folder-open", 16)} Choose file</button>
+      <input type="file" id="up" accept=".pdf,image/jpeg,image/png,image/webp" hidden>
+    </div>
     <div class="rf-bar-tabs"><div class="rf-seg" id="dt" role="tablist"></div>${prop ? `<span class="rf-meta rf-prop-chip"><img src="${esc(prop.image)}" alt=""> ${esc(prop.title)}</span>` : ""}</div>
     <div class="rf-grid wide-side"><section class="rf-card"><div class="rf-card-h"><div><h2>Private files</h2><p>Only you can see these.</p></div></div><div id="dl"></div></section><aside class="rf-card" id="dp"></aside></div></div>`,
     mount(root) {
@@ -804,27 +810,61 @@ export async function documentsPage(ctx) {
         );
         $$("[data-upl]", root).forEach((b) => (b.onclick = () => $("#up", root).click()));
       };
-      $("#upBtn", root).onclick = () => $("#up", root).click();
-      $("#up", root).onchange = async (e) => {
-        const f = e.target.files[0];
-        e.target.value = "";
+      const fileInput = $("#up", root);
+      const drop = $("#docDrop", root);
+      const fileName = $("#docFileName", root);
+      const chooseFile = () => fileInput.click();
+      $("#upBtn", root).onclick = chooseFile;
+      $("#docChoose", root).onclick = (e) => {
+        e.stopPropagation();
+        chooseFile();
+      };
+      drop.onclick = (e) => {
+        if (!e.target.closest("button")) chooseFile();
+      };
+      drop.onkeydown = (e) => {
+        if (e.target !== drop || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        chooseFile();
+      };
+      ["dragenter", "dragover"].forEach((type) =>
+        drop.addEventListener(type, (e) => {
+          e.preventDefault();
+          drop.classList.add("is-dragging");
+        })
+      );
+      ["dragleave", "drop"].forEach((type) =>
+        drop.addEventListener(type, (e) => {
+          e.preventDefault();
+          drop.classList.remove("is-dragging");
+        })
+      );
+      const processDocumentFile = async (f) => {
         if (!f) return;
+        fileName.textContent = "Preparing " + f.name + "…";
         let data,
           mime = f.type,
           size = f.size;
         try {
-          if (/^image\//.test(f.type)) {
+          if (["image/jpeg", "image/png", "image/webp"].includes(f.type)) {
             data = await shrinkImage(f, { max: 1600, bytes: 600000 });
             mime = "image/jpeg";
             size = Math.round(data.length * 0.74);
           } else if (f.type === "application/pdf") {
-            if (f.size > 700000)
+            if (f.size > 700000) {
+              fileName.textContent = f.name + " is larger than 700 KB";
               return toast("That PDF is over 700 KB. Please choose a smaller one.");
+            }
             data = await readPdf(f);
-          } else return toast("Please choose a PDF or a photo.");
+          } else {
+            fileName.textContent = "Choose a PDF, JPG, PNG or WebP file";
+            return toast("Please choose a PDF, JPG, PNG or WebP photo.");
+          }
         } catch (x) {
+          fileName.textContent = "File could not be prepared";
           return toast(x.userMessage || fxErr(x));
         }
+        fileName.textContent = f.name + " · ready to save";
         const guess = /receipt/i.test(f.name)
           ? "Receipt"
           : /agreement|tenancy|lease/i.test(f.name)
@@ -860,6 +900,7 @@ export async function documentsPage(ctx) {
             docs.unshift({ ...rec, id: ref.id, status: "Uploaded" });
             sel = ref.id;
             m.close();
+            fileName.textContent = "Saved: " + rec.name;
             draw();
             toast("Document saved.");
           } catch (x) {
@@ -868,6 +909,16 @@ export async function documentsPage(ctx) {
           }
         };
       };
+      fileInput.onchange = async () => {
+        const file = fileInput.files?.[0];
+        fileInput.value = "";
+        await processDocumentFile(file);
+      };
+      drop.addEventListener("drop", (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) processDocumentFile(file);
+      });
+
       draw();
     },
   };
