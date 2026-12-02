@@ -52,6 +52,7 @@ import {
   listBackendTenancyAgreements,
   getBackendTenancyAgreement,
   sendBackendTenancyAgreement,
+  cancelBackendTenancyAgreement,
   signBackendTenancyAgreement,
   createBackendRentalPaymentRequest,
   listBackendRentalPayments,
@@ -615,6 +616,7 @@ export const createTenancyAgreement = (applicationId) =>
 export const myTenancyAgreements = () => listBackendTenancyAgreements();
 export const getTenancyAgreement = (agreementId) => getBackendTenancyAgreement(agreementId);
 export const sendTenancyAgreement = (agreementId) => sendBackendTenancyAgreement(agreementId);
+export const cancelTenancyAgreement = (agreementId) => cancelBackendTenancyAgreement(agreementId);
 export const signTenancyAgreement = (agreementId, typedName, consent) =>
   signBackendTenancyAgreement(agreementId, typedName, consent);
 export const createRentalPaymentRequest = (agreementId, details) =>
