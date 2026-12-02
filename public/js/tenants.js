@@ -72,7 +72,7 @@ export function tenantsPage(ctx, tab = "") {
   return {
     title: "Tenants",
     ...staff,
-    html: `<header class="ax-ph"><div class="ax-ph-t"><span class="ax-eyebrow">${admin ? "Activity" : "Rentals"}</span><h1>Tenants</h1><p class="ax-sub">Requests, replies, charges and notices for the people living in your homes.</p></div><div class="ax-ph-a"><button type="button" class="ax-ib ax-refresh" data-ax="refresh" aria-label="Refresh">${rf}</button></div></header>
+    html: `<header class="ax-ph"><div class="ax-ph-t"><span class="ax-eyebrow">${admin ? "Activity" : "Rentals"}</span><h1>Tenants</h1><p class="ax-sub">View rental agreements and manage the requests, replies and notices for people living in your homes.</p></div><div class="ax-ph-a"><button type="button" class="ax-ib ax-refresh" data-ax="refresh" aria-label="Refresh">${rf}</button></div></header>
     <div class="ax-tabs" role="tablist" aria-label="Tenant pages" style="margin-bottom:12px">${TABS.map(([k, t]) => `<a role="tab" class="ax-tab" href="#/tenants/${k}" aria-selected="${k === tab}">${t}<b class="ax-tab-n" data-dot="${k}" hidden></b></a>`).join("")}</div><div id="tnBody"><div class="ax-card ax-tablecard" aria-hidden="true"><div class="ax-skrow"><i class="ax-skel" style="width:32px;height:32px;border-radius:8px"></i><i class="ax-skel" style="width:40%;height:12px"></i></div></div></div>`,
     async mount(root) {
       const AX = await import("./ax.js"),
