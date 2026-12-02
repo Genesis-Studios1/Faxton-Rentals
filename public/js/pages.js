@@ -969,13 +969,13 @@ async function tenancy(ctx) {
     const act = agreement ? apps.find((item) => item.id === agreement.applicationId) || null : null;
     const liveListing = act ? listings.find((item) => item.id === act.listingId) : null;
     const image = act?.image || "";
-    const l = agreement ? liveListing || {
+    const l = agreement ? liveListing || act?.l || {
       id: act?.listingId || "",
       title: agreement.propertyTitle || act?.title || "Rental property",
-      area: act?.area || "",
-      city: "",
-      images: image ? [image] : [],
-      thumb: image,
+      area: act?.area || act?.l?.area || "",
+      city: act?.l?.city || "",
+      images: image ? [image] : act?.l?.images || [],
+      thumb: image || act?.l?.thumb || "",
       price: agreement.rentAmount,
       service: 0,
       deposit: agreement.depositAmount,
@@ -1255,7 +1255,9 @@ export async function rentalPage(ctx) {
   }
   const { apps, act, l, tenant } = await tenancy(ctx),
     [ds, de] = tenant ? [tenant.start, tenant.end] : (act && addYear(act.moveIn)) || [],
-    annualRent = tenant?.rent ?? act?.agreedRentAmount ?? act?.rent ?? l?.price ?? 0,
+    rentAmount = tenant?.rent ?? act?.agreedRentAmount ?? act?.rent ?? l?.price ?? 0,
+    rentLabel = tenant?.agreement?.rentPeriod === "monthly" ? "Monthly rent" : "Annual rent",
+    rentSuffix = tenant?.agreement?.rentPeriod === "monthly" ? " / month" : " / year",
     serviceCharge = Number(l?.service || 0),
     refundableDeposit = tenant?.agreement?.depositAmount ?? Number(l?.deposit || 0),
     [docs, proofs] = await Promise.all([st.myDocs(ctx.S.user), PAY.myProofs(ctx.S.user.uid)]);
@@ -1298,7 +1300,7 @@ export async function rentalPage(ctx) {
   const hero =
     act && l
       ? `<section class="rf-card rf-hero"><img src="${esc(l.images?.[0] || l.thumb || "")}" alt=""><div class="rf-hero-in"><span class="rf-pill ok"><i></i>Active tenancy</span><h2>${esc(l.title)}</h2><p class="rf-loc">${icon("pin", 16)} ${esc(locOf(l))}</p>
-      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>Annual rent</small><b>${naira(annualRent)} / year</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
+      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>${rentLabel}</small><b>${naira(rentAmount)}${rentSuffix}</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
       : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: "Once an application is approved, your tenancy, payments and documents appear here.", action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
   const a0 = l?.agent || null;
   const checklist = act
