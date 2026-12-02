@@ -982,7 +982,7 @@ async function tenancy(ctx) {
       agent: { id: agreement.landlordUserId || "", name: agreement.landlordName || "Your landlord" }
     } : null;
     const moveIn = agreement?.moveInDate || act?.moveIn || "";
-    const start = moveIn ? new Date(`${String(moveIn).slice(0, 10)}T00:00:00`) : null;
+    let start = moveIn ? new Date(`${String(moveIn).slice(0, 10)}T00:00:00`) : null;
     if (start && Number.isNaN(start.getTime())) start = null;
     const end = start ? new Date(start) : null;
     if (end) {
