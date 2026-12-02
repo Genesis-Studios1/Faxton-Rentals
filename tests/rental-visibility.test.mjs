@@ -16,6 +16,9 @@ test("My Rentals uses executed backend agreements and keeps a saved property fal
   assert.match(source, /item\?\.status === "executed"/);
   assert.match(source, /liveListing \|\| act\?\.l/);
   assert.match(source, /propertyTitle \|\| act\?\.title/);
+  assert.match(source, /apps\.find\(\(item\) => item\.status === "Approved"\)/);
+  assert.match(source, /rentalStatus = agreement \? "active" : act \? "agreement_pending"/);
+  assert.match(source, /Approved · agreement pending/);
 });
 
 test("Admin Tenants loads backend tenancy agreements rather than relying only on Firestore", () => {
@@ -24,6 +27,8 @@ test("Admin Tenants loads backend tenancy agreements rather than relying only on
   assert.match(source, /if \(apiConfigured\(\)\)/);
   assert.match(source, /st\.myTenancyAgreements\(\)/);
   assert.match(source, /toTenancyAgreementViewModel/);
+  assert.match(source, /application\.status === "Approved"/);
+  assert.match(source, /status: "awaiting_agreement"/);
   assert.match(routes, /tenantsPage\(ctx, path\.split\("\/"\)\[2\] \|\| ""\)/);
 });
 
