@@ -17,7 +17,13 @@ test("allows mail and telephone links only as href values", () => {
 });
 
 test("rejects script and active document URL schemes", () => {
-  for (const value of ["javascript:alert(1)", "vbscript:msgbox(1)", "data:text/html,<script>alert(1)</script>", "data:image/svg+xml,<svg onload=alert(1)>", "blob:https://faxtonrentals.com/abc"]) {
+  for (const value of [
+    "javascript:alert(1)",
+    "vbscript:msgbox(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "data:image/svg+xml,<svg onload=alert(1)>",
+    "blob:https://faxtonrentals.com/abc",
+  ]) {
     assert.equal(safeHtmlUrl(value, "href", base), false, value);
   }
 });

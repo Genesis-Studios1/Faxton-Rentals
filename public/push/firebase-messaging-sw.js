@@ -8,7 +8,7 @@ firebase.initializeApp({
   projectId: "faxton-rentals-staging",
   storageBucket: "faxton-rentals-staging.firebasestorage.app",
   messagingSenderId: "287549889482",
-  appId: "1:287549889482:web:b6bfdcc9a588fe63b40d33"
+  appId: "1:287549889482:web:b6bfdcc9a588fe63b40d33",
 });
 
 const messaging = firebase.messaging();
@@ -19,7 +19,7 @@ messaging.onBackgroundMessage((payload) => {
     icon: "/assets/mark.svg",
     badge: "/icons/icon-192.png",
     tag: "faxton-update",
-    data: { url: "/app/" }
+    data: { url: "/app/" },
   };
   return self.registration.showNotification(title, options);
 });
@@ -27,13 +27,15 @@ messaging.onBackgroundMessage((payload) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = new URL(event.notification.data?.url || "/app/", self.location.origin).href;
-  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
-    const existing = clients.find((client) => client.url.startsWith(self.location.origin));
-    if (existing) {
-      await existing.focus();
-      if ("navigate" in existing) await existing.navigate(target);
-    } else {
-      await self.clients.openWindow(target);
-    }
-  }));
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+      const existing = clients.find((client) => client.url.startsWith(self.location.origin));
+      if (existing) {
+        await existing.focus();
+        if ("navigate" in existing) await existing.navigate(target);
+      } else {
+        await self.clients.openWindow(target);
+      }
+    })
+  );
 });

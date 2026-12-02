@@ -1,7 +1,11 @@
 import { $, esc, toast } from "./ui.js";
 import { apiConfigured } from "./api-client.js";
 import * as AX from "./ax.js";
-import { listBackendAdminUsers, setBackendAdminUserStatus, listBackendAdminAuditLogs } from "./api-admin.js";
+import {
+  listBackendAdminUsers,
+  setBackendAdminUserStatus,
+  listBackendAdminAuditLogs,
+} from "./api-admin.js";
 
 const date = (value) => {
   const parsed = new Date(value);
@@ -9,17 +13,41 @@ const date = (value) => {
     ? parsed.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })
     : "—";
 };
-const title = (value) => String(value || "").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const title = (value) =>
+  String(value || "")
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 const statusPill = (status) => {
   const good = status === "active";
   const closed = status === "closed";
-  return AX.chip(good ? "ok" : closed ? "bad" : "warn", closed ? "Closed" : good ? "Active" : "Suspended");
+  return AX.chip(
+    good ? "ok" : closed ? "bad" : "warn",
+    closed ? "Closed" : good ? "Active" : "Suspended"
+  );
 };
 const message = (value) => String(value || "Something went wrong. Please try again.");
 
 export function accountReviewPage(ctx) {
-  if (!ctx.S.isAdmin) return { title: "Account review", ...AX.staffFlags(ctx), html: AX.pageHead({ eyebrow: "Administration", title: "Account review", sub: "You do not have permission to review account status." }) };
-  if (!apiConfigured()) return { title: "Account review", ...AX.staffFlags(ctx), html: AX.pageHead({ eyebrow: "Administration", title: "Account review", sub: "Connect the Faxton backend to use audited account moderation." }) };
+  if (!ctx.S.isAdmin)
+    return {
+      title: "Account review",
+      ...AX.staffFlags(ctx),
+      html: AX.pageHead({
+        eyebrow: "Administration",
+        title: "Account review",
+        sub: "You do not have permission to review account status.",
+      }),
+    };
+  if (!apiConfigured())
+    return {
+      title: "Account review",
+      ...AX.staffFlags(ctx),
+      html: AX.pageHead({
+        eyebrow: "Administration",
+        title: "Account review",
+        sub: "Connect the Faxton backend to use audited account moderation.",
+      }),
+    };
 
   return {
     title: "Account review",
@@ -53,63 +81,103 @@ export function accountReviewPage(ctx) {
       </dialog>
     </main>`,
     async mount(root) {
-      const filters = $("#accountFilters", root), rows = $("#accountRows", root), audit = $("#accountAuditRows", root);
-      const pageLabel = $("#accountPageLabel", root), prev = $("#accountPrev", root), next = $("#accountNext", root);
-      const dialog = $("#accountReasonDialog", root), reasonForm = $("#accountReasonForm", root);
-      let offset = 0, currentUsers = [], pendingChange = null, loading = false;
+      const filters = $("#accountFilters", root),
+        rows = $("#accountRows", root),
+        audit = $("#accountAuditRows", root);
+      const pageLabel = $("#accountPageLabel", root),
+        prev = $("#accountPrev", root),
+        next = $("#accountNext", root);
+      const dialog = $("#accountReasonDialog", root),
+        reasonForm = $("#accountReasonForm", root);
+      let offset = 0,
+        currentUsers = [],
+        pendingChange = null,
+        loading = false;
       const limit = 25;
       const loadAudit = async () => {
         try {
           const logs = await listBackendAdminAuditLogs({ limit: 30 });
-          audit.innerHTML = logs.length ? logs.map((entry) => `<article class="ax-card" style="padding:14px;margin:8px 0;display:grid;gap:5px">
+          audit.innerHTML = logs.length
+            ? logs
+                .map(
+                  (
+                    entry
+                  ) => `<article class="ax-card" style="padding:14px;margin:8px 0;display:grid;gap:5px">
             <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>${esc(title(entry.action))}</b><span class="ax-muted">${esc(date(entry.created_at || entry.createdAt))}</span></div>
             <p style="margin:0">${esc(entry.reason)}</p><small class="ax-muted">Target: ${esc(entry.target_user_id || entry.targetUserId || "—")} · Actor: ${esc(entry.actor_user_id || entry.actorUserId || "—")}</small>
-          </article>`).join("") : '<article class="ax-card" style="padding:16px">No moderation actions have been recorded.</article>';
+          </article>`
+                )
+                .join("")
+            : '<article class="ax-card" style="padding:16px">No moderation actions have been recorded.</article>';
         } catch (error) {
           audit.innerHTML = `<article class="ax-card" style="padding:16px">${esc(message(error))}</article>`;
         }
       };
       const loadUsers = async () => {
         if (loading) return;
-        loading = true; rows.innerHTML = '<article class="ax-card" style="padding:16px">Loading accounts…</article>';
+        loading = true;
+        rows.innerHTML =
+          '<article class="ax-card" style="padding:16px">Loading accounts…</article>';
         const form = new FormData(filters);
         try {
           currentUsers = await listBackendAdminUsers({
             search: String(form.get("search") || ""),
             role: String(form.get("role") || ""),
             status: String(form.get("status") || ""),
-            limit, offset
+            limit,
+            offset,
           });
-          rows.innerHTML = currentUsers.length ? currentUsers.map((user) => {
-            const name = user.displayName || user.email || "Account";
-            const suspended = user.status === "suspended";
-            return `<article class="ax-card" data-account-id="${esc(user.id)}" style="padding:14px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+          rows.innerHTML = currentUsers.length
+            ? currentUsers
+                .map((user) => {
+                  const name = user.displayName || user.email || "Account";
+                  const suspended = user.status === "suspended";
+                  return `<article class="ax-card" data-account-id="${esc(user.id)}" style="padding:14px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
               <div style="min-width:0;flex:1"><b>${esc(name)}</b><div class="ax-muted" style="overflow-wrap:anywhere">${esc(user.email || "")}</div><small class="ax-muted">${esc(title(user.role))} · Joined ${esc(date(user.createdAt || user.created_at))} · Email ${user.emailVerified ? "verified" : "not verified"} · Phone ${user.phoneVerified ? "verified" : "not verified"}</small></div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${statusPill(user.status)}<button type="button" class="btn ${suspended ? "" : "danger"}" data-account-action="${suspended ? "active" : "suspended"}" ${user.status === "closed" ? "disabled" : ""}>${suspended ? "Reactivate" : "Suspend"}</button></div>
             </article>`;
-          }).join("") : '<article class="ax-card" style="padding:16px">No accounts match these filters.</article>';
-          pageLabel.textContent = currentUsers.length ? `Showing ${offset + 1}–${offset + currentUsers.length}` : `No results on this page`;
+                })
+                .join("")
+            : '<article class="ax-card" style="padding:16px">No accounts match these filters.</article>';
+          pageLabel.textContent = currentUsers.length
+            ? `Showing ${offset + 1}–${offset + currentUsers.length}`
+            : `No results on this page`;
           prev.disabled = offset === 0;
           next.disabled = currentUsers.length < limit;
         } catch (error) {
           currentUsers = [];
           rows.innerHTML = `<article class="ax-card" style="padding:16px">${esc(message(error))}</article>`;
           pageLabel.textContent = "";
-          prev.disabled = true; next.disabled = true;
-        } finally { loading = false; }
+          prev.disabled = true;
+          next.disabled = true;
+        } finally {
+          loading = false;
+        }
       };
       const openReason = (user, status) => {
         pendingChange = { user, status };
-        $("#accountReasonTitle", dialog).textContent = status === "suspended" ? "Suspend this account?" : "Reactivate this account?";
-        $("#accountReasonDescription", dialog).textContent = `${user.displayName || user.email || "This account"} will be ${status === "suspended" ? "prevented from signing in" : "allowed to sign in again"}. This action will be recorded in the audit history.`;
+        $("#accountReasonTitle", dialog).textContent =
+          status === "suspended" ? "Suspend this account?" : "Reactivate this account?";
+        $("#accountReasonDescription", dialog).textContent =
+          `${user.displayName || user.email || "This account"} will be ${status === "suspended" ? "prevented from signing in" : "allowed to sign in again"}. This action will be recorded in the audit history.`;
         $("#accountReasonError", dialog).textContent = "";
         reasonForm.elements.reason.value = "";
         dialog.showModal();
         reasonForm.elements.reason.focus();
       };
-      filters.addEventListener("submit", (event) => { event.preventDefault(); offset = 0; loadUsers(); });
-      prev.addEventListener("click", () => { offset = Math.max(0, offset - limit); loadUsers(); });
-      next.addEventListener("click", () => { offset += limit; loadUsers(); });
+      filters.addEventListener("submit", (event) => {
+        event.preventDefault();
+        offset = 0;
+        loadUsers();
+      });
+      prev.addEventListener("click", () => {
+        offset = Math.max(0, offset - limit);
+        loadUsers();
+      });
+      next.addEventListener("click", () => {
+        offset += limit;
+        loadUsers();
+      });
       rows.addEventListener("click", (event) => {
         const button = event.target.closest("[data-account-action]");
         if (!button) return;
@@ -125,15 +193,22 @@ export function accountReviewPage(ctx) {
         button.disabled = true;
         $("#accountReasonError", dialog).textContent = "";
         try {
-          await setBackendAdminUserStatus(pendingChange.user.id, pendingChange.status, reasonForm.elements.reason.value);
-          dialog.close(); pendingChange = null;
+          await setBackendAdminUserStatus(
+            pendingChange.user.id,
+            pendingChange.status,
+            reasonForm.elements.reason.value
+          );
+          dialog.close();
+          pendingChange = null;
           toast("Account status updated and audit entry recorded.");
           await Promise.all([loadUsers(), loadAudit()]);
         } catch (error) {
           $("#accountReasonError", dialog).textContent = message(error);
-        } finally { button.disabled = false; }
+        } finally {
+          button.disabled = false;
+        }
       });
       await Promise.all([loadUsers(), loadAudit()]);
-    }
+    },
   };
 }

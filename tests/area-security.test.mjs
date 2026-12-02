@@ -7,17 +7,34 @@ test("accepts valid numeric coordinates", () => {
 });
 
 test("normalises valid numeric-string coordinates", () => {
-  assert.deepEqual(validCoordinates({ lat: "6.5244", lng: "3.3792" }), { lat: 6.5244, lng: 3.3792 });
+  assert.deepEqual(validCoordinates({ lat: "6.5244", lng: "3.3792" }), {
+    lat: 6.5244,
+    lng: 3.3792,
+  });
 });
 
 test("rejects missing, empty, null and nonnumeric coordinates", () => {
-  for (const value of [undefined, null, {}, { lat: null, lng: null }, { lat: "", lng: " " }, { lat: "6.5,alert(1)", lng: "3.3" }, { lat: "NaN", lng: 3 }]) {
+  for (const value of [
+    undefined,
+    null,
+    {},
+    { lat: null, lng: null },
+    { lat: "", lng: " " },
+    { lat: "6.5,alert(1)", lng: "3.3" },
+    { lat: "NaN", lng: 3 },
+  ]) {
     assert.equal(validCoordinates(value), null);
   }
 });
 
 test("rejects coordinates outside geographic bounds", () => {
-  for (const value of [{ lat: 91, lng: 0 }, { lat: -91, lng: 0 }, { lat: 0, lng: 181 }, { lat: 0, lng: -181 }, { lat: Infinity, lng: 0 }]) {
+  for (const value of [
+    { lat: 91, lng: 0 },
+    { lat: -91, lng: 0 },
+    { lat: 0, lng: 181 },
+    { lat: 0, lng: -181 },
+    { lat: Infinity, lng: 0 },
+  ]) {
     assert.equal(validCoordinates(value), null);
   }
 });

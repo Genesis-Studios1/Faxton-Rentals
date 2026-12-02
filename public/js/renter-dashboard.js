@@ -18,11 +18,21 @@ const dateValue = (value) => {
 };
 const dateLabel = (value) => {
   const ms = dateValue(value);
-  return ms ? new Date(ms).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "Date not set";
+  return ms
+    ? new Date(ms).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })
+    : "Date not set";
 };
-const appliedLabel = (value) => { const ms = dateValue(value); return ms > 0 ? new Date(ms).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "recently"; };
+const appliedLabel = (value) => {
+  const ms = dateValue(value);
+  return ms > 0
+    ? new Date(ms).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })
+    : "recently";
+};
 const isOpenViewing = (v) => !/cancel|declin|complete/i.test(String(v.status || ""));
-const firstName = (ctx) => String(ctx.S.profile?.name || ctx.S.user?.displayName || "there").trim().split(/\s+/)[0];
+const firstName = (ctx) =>
+  String(ctx.S.profile?.name || ctx.S.user?.displayName || "there")
+    .trim()
+    .split(/\s+/)[0];
 
 export async function renterDashboard(ctx) {
   if (ctx.S.role !== "renter" && !ctx.S.tenant) {
@@ -33,32 +43,59 @@ export async function renterDashboard(ctx) {
     st.myApplications(ctx.S.user),
     st.myViewings(ctx.S.user),
     st.getListings(),
-    st.getSaved(ctx.S.user)
+    st.getSaved(ctx.S.user),
   ]);
   const apps = appsResult.status === "fulfilled" ? appsResult.value : [];
   const viewings = viewingsResult.status === "fulfilled" ? viewingsResult.value : [];
   const listings = listingsResult.status === "fulfilled" ? listingsResult.value : [];
-  const savedSet = savedResult.status === "fulfilled" ? new Set(savedResult.value || []) : (ctx.S.saved instanceof Set ? ctx.S.saved : new Set());
+  const savedSet =
+    savedResult.status === "fulfilled"
+      ? new Set(savedResult.value || [])
+      : ctx.S.saved instanceof Set
+        ? ctx.S.saved
+        : new Set();
   if (savedResult.status === "fulfilled") ctx.S.saved = savedSet;
   const savedIds = [...savedSet];
   const listingById = new Map(listings.map((listing) => [listing.id, listing]));
-  const savedResults = await Promise.allSettled(savedIds.slice(0, 3).map((id) => listingById.has(id) ? Promise.resolve(listingById.get(id)) : st.getListing(id)));
-  const saved = savedResults.filter((result) => result.status === "fulfilled" && result.value).map((result) => result.value);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const upcoming = viewings.filter((v) => isOpenViewing(v) && dateValue(v.when) >= today.getTime()).sort((a, b) => dateValue(a.when) - dateValue(b.when));
+  const savedResults = await Promise.allSettled(
+    savedIds
+      .slice(0, 3)
+      .map((id) => (listingById.has(id) ? Promise.resolve(listingById.get(id)) : st.getListing(id)))
+  );
+  const saved = savedResults
+    .filter((result) => result.status === "fulfilled" && result.value)
+    .map((result) => result.value);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const upcoming = viewings
+    .filter((v) => isOpenViewing(v) && dateValue(v.when) >= today.getTime())
+    .sort((a, b) => dateValue(a.when) - dateValue(b.when));
   const activeApps = apps.filter((a) => !/withdrawn|rejected/i.test(String(a.status || "")));
   const approved = apps.filter((a) => /approved/i.test(String(a.status || "")));
   const nextViewing = upcoming[0];
   const tenancy = ctx.S.tenant;
-  const metric = (label, value, note, ic) => `<article class="rd-stat"><span class="rd-stat-ic">${icon(ic, 20)}</span><div><small>${label}</small><b>${value}</b><p>${note}</p></div></article>`;
+  const metric = (label, value, note, ic) =>
+    `<article class="rd-stat"><span class="rd-stat-ic">${icon(ic, 20)}</span><div><small>${label}</small><b>${value}</b><p>${note}</p></div></article>`;
   const recentApps = [...apps].sort((a, b) => dateValue(b.createdAt) - dateValue(a.createdAt));
-  const appRows = recentApps.slice(0, 4).map((a) => `<a class="rd-row" href="#/applications"><img src="${esc(a.image || "img/palm-court.webp")}" alt="" loading="lazy"><span class="rd-row-main"><b>${esc(a.title || "Rental property")}</b><small>${esc(a.area || "Location not listed")} · Applied ${esc(appliedLabel(a.createdAt))}</small></span>${statusPill(a.status || "Submitted")}</a>`).join("");
-  const viewingRows = upcoming.slice(0, 3).map((v) => `<a class="rd-row" href="#/bookings"><span class="rd-row-ic">${icon("cal", 20)}</span><span class="rd-row-main"><b>${esc(v.title || "Property viewing")}</b><small>${esc(dateLabel(v.when))} · ${esc(v.slot || "Time to be confirmed")}</small></span>${statusPill(v.status || "Requested")}</a>`).join("");
+  const appRows = recentApps
+    .slice(0, 4)
+    .map(
+      (a) =>
+        `<a class="rd-row" href="#/applications"><img src="${esc(a.image || "img/palm-court.webp")}" alt="" loading="lazy"><span class="rd-row-main"><b>${esc(a.title || "Rental property")}</b><small>${esc(a.area || "Location not listed")} · Applied ${esc(appliedLabel(a.createdAt))}</small></span>${statusPill(a.status || "Submitted")}</a>`
+    )
+    .join("");
+  const viewingRows = upcoming
+    .slice(0, 3)
+    .map(
+      (v) =>
+        `<a class="rd-row" href="#/bookings"><span class="rd-row-ic">${icon("cal", 20)}</span><span class="rd-row-main"><b>${esc(v.title || "Property viewing")}</b><small>${esc(dateLabel(v.when))} · ${esc(v.slot || "Time to be confirmed")}</small></span>${statusPill(v.status || "Requested")}</a>`
+    )
+    .join("");
   const savedRows = saved.map((l) => listingCard(l, savedSet, { i: 0 })).join("");
   const failed = [
     appsResult.status === "rejected" ? "applications" : "",
     viewingsResult.status === "rejected" ? "viewings" : "",
-    listingsResult.status === "rejected" || savedResult.status === "rejected" ? "saved homes" : ""
+    listingsResult.status === "rejected" || savedResult.status === "rejected" ? "saved homes" : "",
   ].filter(Boolean);
   const html = `<div class="wrap rd">
     <header class="rd-head"><div><span class="rd-eyebrow">Your rental space</span><h1>Welcome back, ${esc(firstName(ctx))}</h1><p>Keep track of your applications, viewings and saved homes.</p></div><a class="btn primary" href="#/search">${icon("search", 17)} Find a home</a></header>
@@ -84,10 +121,14 @@ export async function renterDashboard(ctx) {
       </article>
     </section>
   </div>`;
-  return { title: "Renter dashboard", html, mount(root) {
-    const retry = $("#rdRetry", root);
-    if (retry) retry.onclick = () => ctx.render();
-    const grid = $("#rdSaved", root);
-    if (grid) bindCards(grid, ctx);
-  } };
+  return {
+    title: "Renter dashboard",
+    html,
+    mount(root) {
+      const retry = $("#rdRetry", root);
+      if (retry) retry.onclick = () => ctx.render();
+      const grid = $("#rdSaved", root);
+      if (grid) bindCards(grid, ctx);
+    },
+  };
 }

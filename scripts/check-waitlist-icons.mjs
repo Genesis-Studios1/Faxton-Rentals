@@ -7,7 +7,9 @@ const map = /const X = \{([\s\S]*?)\n\};/.exec(ax)?.[1];
 if (!map) throw new Error("Could not find the shared admin icon map in public/js/ax.js.");
 
 const defined = new Set([...map.matchAll(/^\s*([A-Za-z_$][\w$]*):/gm)].map((match) => match[1]));
-const used = [...new Set([...waitlist.matchAll(/\bI\(\s*["']([^"']+)["']/g)].map((match) => match[1]))];
+const used = [
+  ...new Set([...waitlist.matchAll(/\bI\(\s*["']([^"']+)["']/g)].map((match) => match[1])),
+];
 const missing = used.filter((name) => !defined.has(name));
 
 if (missing.length) {

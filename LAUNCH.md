@@ -10,12 +10,13 @@ How to read the time and cost notes: prices are typical figures at the time of w
 ## 0. Where things stand
 
 **Already done for you (you do not need to touch these)**
-* The site never shows made-up homes to visitors. With no listings it shows a friendly empty state.
-* Security headers, a strict Content-Security-Policy, HTTPS-only (HSTS), no framing by other sites, and a locked-down Firestore (156 automated checks pass).
-* Works offline for the pages you already opened, shows an "You're offline" bar, a "A new version is ready" prompt, friendly error messages (never raw codes), a proper 404 page.
-* Sharing cards for WhatsApp, Facebook, X and LinkedIn (picture, title, description), `robots.txt`, `sitemap.xml`, install-to-home-screen icons and shortcuts.
-* A release check (`npm run check`) and a live-site check (`node scripts/smoke-live.mjs <address>`).
-* Android app-link file at `/.well-known/assetlinks.json` (see step 6).
+
+- The site never shows made-up homes to visitors. With no listings it shows a friendly empty state.
+- Security headers, a strict Content-Security-Policy, HTTPS-only (HSTS), no framing by other sites, and a locked-down Firestore (156 automated checks pass).
+- Works offline for the pages you already opened, shows an "You're offline" bar, a "A new version is ready" prompt, friendly error messages (never raw codes), a proper 404 page.
+- Sharing cards for WhatsApp, Facebook, X and LinkedIn (picture, title, description), `robots.txt`, `sitemap.xml`, install-to-home-screen icons and shortcuts.
+- A release check (`npm run check`) and a live-site check (`node scripts/smoke-live.mjs <address>`).
+- Android app-link file at `/.well-known/assetlinks.json` (see step 6).
 
 **Only you can do (this document)**: accounts, domain, legal text, real contact details, real listings, and the Google/Apple/Play paperwork.
 
@@ -24,7 +25,7 @@ How to read the time and cost notes: prices are typical figures at the time of w
 ## 1. Domain name and DNS (blocker if you want your own address)
 
 The site works today at **https://faxton-rentals.web.app**. A custom address (for example `faxtonrentals.com` or `faxtonrentals.ng`) looks more trustworthy
-to renters and agents. Do this *before* you print or share the link, because the Android and desktop apps and every shared link point at the address you launch with.
+to renters and agents. Do this _before_ you print or share the link, because the Android and desktop apps and every shared link point at the address you launch with.
 
 - [ ] Buy the domain. About US$10 to 15 a year for a `.com`; `.ng` domains are sold by NiRA-accredited registrars (price varies, usually a few thousand naira a year). **You** must be the owner on the registrar account, not a freelancer.
 - [ ] Firebase console > **Hosting** > **Add custom domain** > type the domain > Firebase shows 1 or 2 DNS records (a `TXT` to prove ownership and an `A` record or two).
@@ -38,9 +39,9 @@ to renters and agents. Do this *before* you print or share the link, because the
 
 ## 2. Firebase project settings (blocker)
 
-- [ ] **Authentication > Sign-in method**: *Email/Password* and *Google* enabled. Google needs a **Project support email** (use your support address, not a personal one).
+- [ ] **Authentication > Sign-in method**: _Email/Password_ and _Google_ enabled. Google needs a **Project support email** (use your support address, not a personal one).
 - [ ] **Authentication > Templates**: set the sender name to "Faxton Rentals", edit the verification and password-reset emails into friendly short text, and set the **reply-to** to your support address.
-- [ ] **Email deliverability**: Firebase's default sender often lands in spam. In *Templates* choose **Customize domain** and add the DNS records it shows (they prove your domain). New renters must verify their email to use the app, so this matters.
+- [ ] **Email deliverability**: Firebase's default sender often lands in spam. In _Templates_ choose **Customize domain** and add the DNS records it shows (they prove your domain). New renters must verify their email to use the app, so this matters.
 - [ ] **Email limits**: the free plan limits how many verification and password-reset emails Firebase will send per day (a low figure; see **Authentication > Usage** and the Firebase quotas page). If you expect more new sign-ups per day than that, move to the Blaze plan (step 11) before launch.
 - [ ] **Firestore**: database created in **production mode**, in a region close to Nigeria if offered (for example `europe-west` is usually the closest; the region cannot be changed later).
 - [ ] Deploy the rules and indexes once: GitHub > Actions > **Deploy to Firebase** > Run workflow (or `npm run deploy`).
@@ -49,9 +50,9 @@ to renters and agents. Do this *before* you print or share the link, because the
 ## 3. Google sign-in in production (blocker)
 
 - [ ] Google Cloud console (console.cloud.google.com, same project) > **APIs & Services** > **OAuth consent screen** (newer name: **Google Auth Platform**).
-- [ ] User type **External**. Fill in: app name *Faxton Rentals*, **support email**, **developer contact email**, app logo (use `public/icons/icon-512.png`), home page (your domain), privacy policy link (`https://yourdomain/#/privacy`), terms link (`https://yourdomain/#/terms`).
+- [ ] User type **External**. Fill in: app name _Faxton Rentals_, **support email**, **developer contact email**, app logo (use `public/icons/icon-512.png`), home page (your domain), privacy policy link (`https://yourdomain/#/privacy`), terms link (`https://yourdomain/#/terms`).
 - [ ] Add your domain under **Authorised domains**.
-- [ ] Click **Publish app** so **Publishing status** says **In production**. If it says *Testing*, only the few test users you list can sign in and everyone else sees an error. Google, email and profile scopes need no review.
+- [ ] Click **Publish app** so **Publishing status** says **In production**. If it says _Testing_, only the few test users you list can sign in and everyone else sees an error. Google, email and profile scopes need no review.
 
 ## 4. Real contact details and social pages (blocker for legal pages)
 
@@ -76,7 +77,7 @@ The Terms of Use, Privacy Policy and License pages are drafts written for a Nige
 - [ ] **Google Play Console** developer account: one-time fee, about US$25. Allow a few days for identity verification. New personal accounts must run a closed test with testers for a period before production; business accounts have fewer steps.
 - [ ] Follow `apps/mobile/ANDROID-GOOGLE-SIGNIN.md` (about 15 minutes): register the app's **SHA-1 and SHA-256** in Firebase, replace `apps/mobile/google-services.json` with the new download, rebuild. Without this, **Google sign-in fails in the Android app** (email sign-in still works).
 - [ ] Make your own **upload key** and add the four secrets in GitHub > Settings > Secrets and variables > Actions: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (commands in `apps/mobile/signing/README.md`). **Back the key up somewhere safe: if you lose it you cannot update the app.**
-- [ ] Turn on **Play App Signing** in the Play Console. Copy the **App signing key** SHA-1 and SHA-256 from *Setup > App signing* into Firebase (same screen as above), download `google-services.json` again, rebuild.
+- [ ] Turn on **Play App Signing** in the Play Console. Copy the **App signing key** SHA-1 and SHA-256 from _Setup > App signing_ into Firebase (same screen as above), download `google-services.json` again, rebuild.
 - [ ] Put the same **Play App signing SHA-256** into `public/.well-known/assetlinks.json` (inside the brackets, next to the existing one, comma-separated) so links to your site open in the app. Redeploy the site.
 - [ ] Build: GitHub > Actions > **Build and release apps** > Run workflow > version (for example `1.0.0`). Upload the `.aab` file from the release to Play Console. Fill in the store listing (screenshots, short and long description, privacy policy link, data-safety form, content rating).
 - [ ] The repository holds a sideload signing key on purpose. **Keep the repository private.**
@@ -114,7 +115,7 @@ The owner's email is deliberately not stored in the code. You tell Firestore onc
 **Media upload status:** Firebase Storage is not enabled in this project. Add publicly accessible HTTPS photo and video links to listings. Direct property-file uploads and app-installer uploads remain disabled; the Installations page can import GitHub Releases or accept HTTPS download links. Do not enable Storage until the bucket is configured and storage.rules has been reviewed and deployed.
 
 - [ ] **Remove demo data.** If you ever used demo mode, delete every home that has the sample agents (Daniel Okafor, Ngozi Adeyemi, Tunde Salami, Amara Bello, Ibrahim Musa) from Admin > **Listings**. Visitors must only ever see real homes.
-- [ ] **Approve the first agents and agencies**: they sign up with the *Agent* or *Agency* tab, upload their documents, then appear in Admin > **Verifications**. Check the documents (CAC number for agencies, valid ID and a phone call for agents) and **Verify**. Verified people get the green tick and can list homes.
+- [ ] **Approve the first agents and agencies**: they sign up with the _Agent_ or _Agency_ tab, upload their documents, then appear in Admin > **Verifications**. Check the documents (CAC number for agencies, valid ID and a phone call for agents) and **Verify**. Verified people get the green tick and can list homes.
 - [ ] **Home owners** (landlords) can list straight away; every new listing waits in Admin > **Listings** (or the **Review queue**) until you approve it.
 - [ ] **Seed 10 to 20 real homes before announcing.** Visit each one or get the agent's proof. Each home: a clear title, the real price per year, 4 to 6 good photos (or paste photo links), the real area, and a working phone/WhatsApp contact via the app. Keep photos small: pictures live inside the database and one home can hold roughly 8 to 10 photos before it hits the 1 MB document limit.
 - [ ] Videos: only YouTube, Vimeo or `https://` video links; the app does not host video.
@@ -125,30 +126,33 @@ The owner's email is deliberately not stored in the code. You tell Firestore onc
 
 The site runs on the free **Spark** plan with no servers of your own. Typical free limits (confirm on firebase.google.com/pricing; Google changes them):
 
-| Resource | Free limit | What happens when you hit it |
-|---|---|---|
-| Hosting downloads | **360 MB per day** | The site stops loading for the rest of that day |
-| Firestore reads | **50,000 per day** | Pages show empty or "couldn't load" until midnight (Pacific time) |
-| Firestore writes | 20,000 per day | Messages, bookings and sign-ups fail until the reset |
-| Firestore deletes | 20,000 per day | Deletions fail |
-| Firestore stored data | 1 GiB | Writes fail |
-| Firestore document size | **1 MiB each** | That one save fails (very big photo sets, long chats with media) |
-| Firestore data sent out | 10 GiB per month | Reads fail |
-| Email sign-in/Google | No practical limit; phone/SMS is paid and not used | n/a |
+| Resource                | Free limit                                         | What happens when you hit it                                      |
+| ----------------------- | -------------------------------------------------- | ----------------------------------------------------------------- |
+| Hosting downloads       | **360 MB per day**                                 | The site stops loading for the rest of that day                   |
+| Firestore reads         | **50,000 per day**                                 | Pages show empty or "couldn't load" until midnight (Pacific time) |
+| Firestore writes        | 20,000 per day                                     | Messages, bookings and sign-ups fail until the reset              |
+| Firestore deletes       | 20,000 per day                                     | Deletions fail                                                    |
+| Firestore stored data   | 1 GiB                                              | Writes fail                                                       |
+| Firestore document size | **1 MiB each**                                     | That one save fails (very big photo sets, long chats with media)  |
+| Firestore data sent out | 10 GiB per month                                   | Reads fail                                                        |
+| Email sign-in/Google    | No practical limit; phone/SMS is paid and not used | n/a                                                               |
 
 **What breaks first, in order, with rough numbers measured on this build:**
+
 1. **Hosting downloads (360 MB a day).** A first visit downloads about **0.85 MB of our own files plus the Firebase scripts (roughly 0.3 to 0.4 MB)**, so about **1.2 MB**. That is roughly **300 brand-new visitors a day** before the site goes down for the day. Repeat visitors cost very little (the app is cached on the phone). Installing the app or sharing a link on a big WhatsApp group can burn the whole day in an hour.
 2. **Firestore reads (50,000 a day).** Opening the app reads every live listing once (one read per home) plus the person's profile, chats and notifications. With 60 listings that is about 100 to 150 reads per visit, so roughly **350 to 500 visits a day**. The admin console reads whole collections (every user, every application) and can use thousands of reads per page load: do not keep the admin dashboard open on many devices.
 3. **Document size (1 MiB).** Each home, chat message and document keeps its pictures inside the document. Keep photos few and small.
 4. **Writes (20,000 a day)**: chat typing indicators, read receipts and call signalling all write. A busy chat day with a few hundred active users can reach it.
 
 **When to move to the paid Blaze plan.** Blaze is pay-as-you-go with the **same free amounts**; you only pay for what goes over. It also unlocks things that need a server: scheduled backups, Cloud Functions (for emailed 2-step codes, push notifications and automatic clean-ups), and Firebase Storage. Storage still needs a bucket to be configured and its rules to be deployed before the app upload features can be enabled. Cards issued in Nigeria usually work if enabled for international payments.
+
 - [ ] Upgrade to Blaze **before** your first big announcement or ad. In the same screen set a **budget alert** (for example the equivalent of US$10 to 20) so a surprise never becomes a big bill. A budget alert only emails you; it does not stop the spending, so also check the **Usage** tab weekly.
 - [ ] Until you upgrade, announce quietly and grow in steps. If many people arrive at once, the site simply stops for the day instead of costing you money.
 
 ## 12. Backups (the free plan has none)
 
 Spark has **no automatic backups and no undelete**. A bad click or a bug can lose data for good.
+
 - [ ] After upgrading to Blaze: Firebase console > **Firestore Database** > **Disaster recovery** > turn on **scheduled backups** (daily, kept for a few weeks) and **point-in-time recovery**. Test one restore into a new database at least once.
 - [ ] Meanwhile: every week, use the **Export** (CSV) buttons in the admin console (Overview report, Payments, Suggestions, User reports) and keep them in a private folder you also back up. They are not a full backup but they save the important records.
 - [ ] Never share the Firebase console password; turn on 2-step verification on the Google account that owns the project.
@@ -172,11 +176,13 @@ Post-launch option (a developer, about 2 to 4 days): publish one real, crawlable
 Do this on your own phone and a computer, using the live address, with the owner account and a second test email.
 
 **Automatic check first**
+
 - [ ] `node scripts/smoke-live.mjs https://yourdomain.com` prints PASS on every line. (Needs Node 18+. If you do not have it, skip, GitHub's deploy already runs the same checks.)
 
 **On a phone (use mobile data, not Wi-Fi)**
+
 - [ ] Open the address. The splash plays once, then the home page loads in a few seconds. No blank screen.
-- [ ] **Sign up** as a *Renter* with the second email. The verification email arrives (check spam). Tap the link, come back, you are in.
+- [ ] **Sign up** as a _Renter_ with the second email. The verification email arrives (check spam). Tap the link, come back, you are in.
 - [ ] **Sign out, then Sign in with Google.** (Then the same on the Android app if you built it.)
 - [ ] Search: filter by area and price. Open a real home. Photos open full screen. Tap **Save** (heart), then find it in **Saved**.
 - [ ] **Book a viewing** (3 steps). The agent/owner gets it (check their side). Open **Viewings**.
@@ -190,12 +196,14 @@ Do this on your own phone and a computer, using the live address, with the owner
 - [ ] Type a nonsense address after the site name (`/hello`): you see the friendly "We couldn't find that page" screen.
 
 **As owner/admin (on a computer)**
+
 - [ ] Admin console opens. Approve a pending listing; it appears in the public search.
 - [ ] Verify a pending agent; they get a notification and the green tick.
 - [ ] Reply to a Help ticket and a chat as "Faxton support".
 - [ ] Delete the test accounts and any test listings afterwards.
 
 **Share test**
+
 - [ ] Send the link to yourself on WhatsApp: the Faxton card (green picture, title, description) appears. (WhatsApp caches cards for a while; add `?x=1` to the link to test a changed card.)
 
 If any step fails, **do not announce**. Note the step and what you saw, and send it to your developer.
@@ -207,7 +215,7 @@ You can always go back; nothing is lost because the data lives in Firestore, not
 - **Website (fastest, 1 minute, no tools)**: Firebase console > **Hosting** > the **Release history** table > on the last good version choose **⋮ > Rollback**. The old site is live within a minute. People with the app open will see "A new version is ready" and reload.
 - **Website (from GitHub)**: GitHub > the repository > **Commits** > open the last good commit > **Revert** the bad one > the **Deploy to Firebase** workflow publishes the reverted code.
 - **Security rules**: Firebase console > **Firestore** > **Rules** > **Rules history** > pick the previous one > **Publish**. (Or revert `firestore.rules` and run the deploy.)
-- **Apps (Android/iPhone/desktop)** only wrap the website, so rolling the website back fixes them. A bad *app* build: unpublish it in Play Console > **Production** > **Halt rollout**, and re-release the previous version.
+- **Apps (Android/iPhone/desktop)** only wrap the website, so rolling the website back fixes them. A bad _app_ build: unpublish it in Play Console > **Production** > **Halt rollout**, and re-release the previous version.
 - **Data**: with Blaze and backups on (step 12) restore into a new database from **Disaster recovery**. On the free plan there is no restore, which is why step 12 matters.
 
 ### Emergency: switch the service worker off
@@ -216,22 +224,31 @@ If a release ever gets people stuck on an old or broken screen that a normal rel
 
 ```js
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.map((n) => caches.delete(n)))).then(() => self.registration.unregister()).then(() => self.clients.matchAll()).then((cl) => cl.forEach((c) => c.navigate(c.url)))));
+self.addEventListener("activate", (e) =>
+  e.waitUntil(
+    caches
+      .keys()
+      .then((k) => Promise.all(k.map((n) => caches.delete(n))))
+      .then(() => self.registration.unregister())
+      .then(() => self.clients.matchAll())
+      .then((cl) => cl.forEach((c) => c.navigate(c.url)))
+  )
+);
 ```
 
 ## 17. Summary: costs and time
 
-| Item | Cost (typical) | Time |
-|---|---|---|
-| Domain | US$10 to 15 a year (`.com`) or a few thousand naira (`.ng`) | 1 hour + DNS wait |
-| Firebase Spark | Free | n/a |
-| Firebase Blaze (recommended before ads) | Free up to the same limits, then pay-as-you-go; set a budget alert | 10 minutes |
-| Business email | About US$7 per user per month (Workspace) or cheaper | 1 hour |
-| Google Play developer account | About US$25, once | 1 to 3 days |
-| Apple Developer Program | US$99 a year | 2 to 5 days |
-| Windows code-signing (optional) | About US$100 to 400 a year, or about US$10 a month | 1 to 3 days |
-| Lawyer review of Terms, Privacy, NDPC | Quote from your lawyer | 1 to 2 weeks |
-| TURN relay for calls (optional) | Free tiers exist; paid plans start low | 30 minutes |
+| Item                                    | Cost (typical)                                                     | Time              |
+| --------------------------------------- | ------------------------------------------------------------------ | ----------------- |
+| Domain                                  | US$10 to 15 a year (`.com`) or a few thousand naira (`.ng`)        | 1 hour + DNS wait |
+| Firebase Spark                          | Free                                                               | n/a               |
+| Firebase Blaze (recommended before ads) | Free up to the same limits, then pay-as-you-go; set a budget alert | 10 minutes        |
+| Business email                          | About US$7 per user per month (Workspace) or cheaper               | 1 hour            |
+| Google Play developer account           | About US$25, once                                                  | 1 to 3 days       |
+| Apple Developer Program                 | US$99 a year                                                       | 2 to 5 days       |
+| Windows code-signing (optional)         | About US$100 to 400 a year, or about US$10 a month                 | 1 to 3 days       |
+| Lawyer review of Terms, Privacy, NDPC   | Quote from your lawyer                                             | 1 to 2 weeks      |
+| TURN relay for calls (optional)         | Free tiers exist; paid plans start low                             | 30 minutes        |
 
 ## 18. Known gaps (honest list)
 
