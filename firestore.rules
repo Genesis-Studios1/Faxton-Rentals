@@ -451,7 +451,7 @@ service cloud.firestore {
 
     // Rent offers and counter-offers. Each change adds exactly one entry to the history, signed by the person making it.
     match /offers/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'Pending'
+      allow create: if signedIn() && adultAccount() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'Pending'
         && ownerMatchesListing(request.resource.data)
         && request.resource.data.keys().size() <= 24 && request.resource.data.amount is int && request.resource.data.listPrice is int
         && request.resource.data.amount > 0 && request.resource.data.amount < request.resource.data.listPrice
@@ -473,7 +473,8 @@ service cloud.firestore {
           ((ownsListing() || (resource.data.ownerUid == null && isAdmin())) && resource.data.status == 'Pending'
             && request.resource.data.status in ['Accepted', 'Declined', 'Countered'])
           // the renter answers a counter-offer, or withdraws
-          || (owns() && ((resource.data.status == 'Countered' && request.resource.data.status in ['Accepted', 'Pending', 'Withdrawn'])
+          || (owns() && (request.resource.data.status != 'Accepted' || adultAccount())
+            && ((resource.data.status == 'Countered' && request.resource.data.status in ['Accepted', 'Pending', 'Withdrawn'])
             || (resource.data.status == 'Pending' && request.resource.data.status == 'Withdrawn')))
         );
     }
