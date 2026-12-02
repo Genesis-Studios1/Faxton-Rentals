@@ -12,10 +12,11 @@ import {
   where,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { $, $, esc, naira, icon, toast, friendlyErr } from "./ui.js";
+import { $, esc, naira, icon, toast, friendlyErr } from "./ui.js";
 import * as st from "./store.js";
 import { apiConfigured } from "./api-client.js";
 import { toTenancyAgreementViewModel } from "./api-tenancy-mapper.js";
+const selectAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 const safeDataImage = (v) =>
   typeof v === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)
@@ -281,7 +282,7 @@ export function tenantsPage(ctx, tab = "") {
           ${t.moveOut?.notice ? section("Moving out", `<p class="ax-p"><b>${dshort(parse(t.moveOut.notice.date))}</b> · ${esc(t.moveOut.notice.reason || "")} · ${ago(t.moveOut.notice.at)}</p>`) : ""}${t.moveOut?.refund ? section("Caution refund", `<p class="ax-p">Refund of <b>${naira(t.deposit || 0)}</b> requested ${ago(t.moveOut.refund.at)}.</p>`) : ""}
           ${t.moveOut?.notice || t.moveOut?.refund ? section("Reply about the move-out or refund", `<input class="ax-input" id="rt2" maxlength="300" aria-label="Reply" value="${esc(t.reply?.moveOut?.text || "")}"><div style="margin-top:10px">${btn("Send reply", { v: "primary", size: "sm", attrs: "data-rep=moveOut" })}</div>`) : ""}`,
           mount: (el) =>
-            $$("[data-rep]", el).forEach(
+            selectAll("[data-rep]", el).forEach(
               (b) =>
                 (b.onclick = async () => {
                   const k = b.dataset.rep,
@@ -676,7 +677,7 @@ export function tenantsPage(ctx, tab = "") {
           maintenance: D.maint.filter((m) => m.status === "Open").length,
           requests: D.tns.filter(waiting).length,
         };
-        $$("[data-dot]", root).forEach((b) => {
+        selectAll("[data-dot]", root).forEach((b) => {
           const n = dots[b.dataset.dot] || 0;
           b.hidden = !n;
           b.textContent = n || "";
