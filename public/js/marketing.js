@@ -6,5 +6,3 @@ const setHeaderState = () => {
 setHeaderState();
 window.addEventListener("scroll", setHeaderState, { passive: true });
 window.addEventListener("pageshow", setHeaderState);
-
-

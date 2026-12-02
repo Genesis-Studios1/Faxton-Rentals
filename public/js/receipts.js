@@ -10,18 +10,26 @@
 export const FRESH_MS = 90 * 1000; // a heartbeat newer than this means "online"
 export const HEARTBEAT_MS = 45 * 1000;
 
-const num = (t) => (t && typeof t === "object" ? (t.seconds ?? 0) + (t.nanoseconds ?? 0) / 1e9 : typeof t === "number" ? t : 0);
+const num = (t) =>
+  t && typeof t === "object"
+    ? (t.seconds ?? 0) + (t.nanoseconds ?? 0) / 1e9
+    : typeof t === "number"
+      ? t
+      : 0;
 export const otherSide = (side) => (side === "u" ? "s" : "u");
 
 // Who wrote the newest message: the stored lastBy, or (for conversations from before receipts existed) a guess from the unread flags.
-export const lastBy = (c) => c?.lastBy || (c?.unread === true ? "s" : c?.staffUnread === true ? "u" : "");
+export const lastBy = (c) =>
+  c?.lastBy || (c?.unread === true ? "s" : c?.staffUnread === true ? "u" : "");
 
-const legacyRead = (c, side) => (side === "s" ? c.unread === false : c.listingId === "direct" ? c.staffUnread === false : false);
+const legacyRead = (c, side) =>
+  side === "s" ? c.unread === false : c.listingId === "direct" ? c.staffUnread === false : false;
 
 // "pending" (still sending), "sent", "delivered" or "read" for one message I sent. pres is the other person's presence, when it is known.
 export function msgStatus(m, c, mySide, pres) {
   if (!m || !m.at) return "pending";
-  const o = otherSide(mySide), at = num(m.at);
+  const o = otherSide(mySide),
+    at = num(m.at);
   const rd = num(c?.rd?.[o]);
   if (rd && rd >= at) return "read";
   if (!c?.rd && !c?.dv && legacyRead(c || {}, mySide)) return "read";
@@ -37,8 +45,14 @@ export function listStatus(c, mySide) {
 }
 
 // Does this side still owe the other side a "delivered" marker / a "read" marker for the newest message?
-export const needsDelivery = (c, side) => !!c && !!c.lastAt && lastBy(c) === otherSide(side) && num(c.lastAt) > num(c.dv?.[side]);
-export const needsRead = (c, side) => !!c && !!c.lastAt && lastBy(c) === otherSide(side) && (num(c.lastAt) > num(c.rd?.[side]) || (side === "s" ? c.staffUnread === true : c.unread === true));
+export const needsDelivery = (c, side) =>
+  !!c && !!c.lastAt && lastBy(c) === otherSide(side) && num(c.lastAt) > num(c.dv?.[side]);
+export const needsRead = (c, side) =>
+  !!c &&
+  !!c.lastAt &&
+  lastBy(c) === otherSide(side) &&
+  (num(c.lastAt) > num(c.rd?.[side]) ||
+    (side === "s" ? c.staffUnread === true : c.unread === true));
 
 // What a presence document says right now. state: online | offline | hidden (they chose not to show it) | unknown (no document).
 export function presenceInfo(p, now = Date.now()) {
@@ -50,8 +64,14 @@ export function presenceInfo(p, now = Date.now()) {
   return { state: online ? "online" : "offline", last, expires: online ? last + FRESH_MS : 0 };
 }
 
-export const STATUS_LABEL = { pending: "Sending", sent: "Sent", delivered: "Delivered", read: "Read" };
-const P = 'fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"';
+export const STATUS_LABEL = {
+  pending: "Sending",
+  sent: "Sent",
+  delivered: "Delivered",
+  read: "Read",
+};
+const P =
+  'fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"';
 const ICON = {
   pending: `<svg viewBox="0 0 16 16" width="15" height="15" ${P} aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.2"/></svg>`,
   sent: `<svg viewBox="0 0 18 16" width="16" height="15" ${P} aria-hidden="true"><path d="M3.5 8.6l3.3 3.3 7.2-7.8"/></svg>`,
@@ -69,7 +89,10 @@ export function presenceLine(info, now = Date.now()) {
   if (!info) return "";
   if (info.state === "online") return "Online";
   if (info.state !== "offline" || !info.last) return "";
-  const d = new Date(info.last), n = new Date(now), y = new Date(now - 864e5), same = (a, b) => a.toDateString() === b.toDateString();
+  const d = new Date(info.last),
+    n = new Date(now),
+    y = new Date(now - 864e5),
+    same = (a, b) => a.toDateString() === b.toDateString();
   const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   if (same(d, n)) return `Last seen today at ${hm}`;
   if (same(d, y)) return `Last seen yesterday at ${hm}`;

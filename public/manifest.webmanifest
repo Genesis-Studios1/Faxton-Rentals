@@ -8,18 +8,11 @@
   "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#073b2d",
   "theme_color": "#073b2d",
-  "categories": [
-    "lifestyle",
-    "business",
-    "travel"
-  ],
+  "categories": ["lifestyle", "business", "travel"],
   "prefer_related_applications": false,
   "icons": [
     {

@@ -46,19 +46,24 @@ export function toListingViewModel(property) {
     country: property.country || "Nigeria",
     latitude: property.latitude == null ? null : asNumber(property.latitude),
     longitude: property.longitude == null ? null : asNumber(property.longitude),
-    images: [], videos: [],
+    images: [],
+    videos: [],
     amenities: Array.isArray(property.amenities) ? property.amenities : [],
     features: Array.isArray(property.features) ? property.features : [],
     createdAt: property.createdAt || null,
     updatedAt: property.updatedAt || null,
-    source: "backend"
+    source: "backend",
   };
 }
 
-
 export function toPropertyImageViewModel(image) {
-  if (!image || typeof image !== "object" || typeof image.id !== "string" ||
-      typeof image.url !== "string" || !/^https:\/\//i.test(image.url)) {
+  if (
+    !image ||
+    typeof image !== "object" ||
+    typeof image.id !== "string" ||
+    typeof image.url !== "string" ||
+    !/^https:\/\//i.test(image.url)
+  ) {
     throw new TypeError("Invalid property image returned by Faxton API.");
   }
   return {
@@ -66,10 +71,9 @@ export function toPropertyImageViewModel(image) {
     url: image.url,
     displayOrder: Number.isFinite(Number(image.displayOrder)) ? Number(image.displayOrder) : 0,
     contentType: String(image.contentType || ""),
-    byteSize: Number.isFinite(Number(image.byteSize)) ? Number(image.byteSize) : 0
+    byteSize: Number.isFinite(Number(image.byteSize)) ? Number(image.byteSize) : 0,
   };
 }
-
 
 export function toProfileViewModel(profile) {
   if (!profile || typeof profile !== "object" || typeof profile.id !== "string") {
@@ -92,15 +96,19 @@ export function toProfileViewModel(profile) {
     location: profile.profile?.serviceArea || "",
     verification: profile.verification || {},
     settings: profile.settings || {},
-    agency: profile.agency || null
+    agency: profile.agency || null,
   };
 }
 
-
 export function toPropertyVideoViewModel(video) {
-  if (!video || typeof video !== "object" || typeof video.id !== "string" ||
-      typeof video.url !== "string" || !/^https:\/\//i.test(video.url) ||
-      !["video/mp4", "video/webm"].includes(String(video.contentType || ""))) {
+  if (
+    !video ||
+    typeof video !== "object" ||
+    typeof video.id !== "string" ||
+    typeof video.url !== "string" ||
+    !/^https:\/\//i.test(video.url) ||
+    !["video/mp4", "video/webm"].includes(String(video.contentType || ""))
+  ) {
     throw new TypeError("Invalid property video returned by Faxton API.");
   }
   return {
@@ -108,25 +116,32 @@ export function toPropertyVideoViewModel(video) {
     url: video.url,
     displayOrder: Number.isFinite(Number(video.displayOrder)) ? Number(video.displayOrder) : 0,
     contentType: String(video.contentType),
-    byteSize: Number.isFinite(Number(video.byteSize)) ? Number(video.byteSize) : 0
+    byteSize: Number.isFinite(Number(video.byteSize)) ? Number(video.byteSize) : 0,
   };
 }
 
-
 // Backend property creation requires a real street address; neighbourhood text is not substituted.
-const optionalNumber = (value) => value === "" || value == null ? null : Number(value);
+const optionalNumber = (value) => (value === "" || value == null ? null : Number(value));
 export function toBackendPropertyPayload(listing) {
-  if (!listing || typeof listing !== "object") throw new TypeError("A property listing is required.");
+  if (!listing || typeof listing !== "object")
+    throw new TypeError("A property listing is required.");
   const addressLine = String(listing.addressLine || listing.streetAddress || "").trim();
-  if (addressLine.length < 3) throw new TypeError("A full street address is required before this listing can be migrated.");
+  if (addressLine.length < 3)
+    throw new TypeError("A full street address is required before this listing can be migrated.");
   const subtype = String(listing.propertySubtype || listing.type || "").trim();
   const kind = subtype.toLowerCase();
-  const propertyType = listing.propertyType || (
-    /commercial|office|shop/.test(kind) ? "commercial" :
-    /studio|room/.test(kind) ? "room" :
-    /apartment|flat/.test(kind) ? "apartment" : "house"
-  );
-  const furnishing = String(listing.furnishingStatus || listing.furnished || "").toLowerCase().replace(/[ -]+/g, "_");
+  const propertyType =
+    listing.propertyType ||
+    (/commercial|office|shop/.test(kind)
+      ? "commercial"
+      : /studio|room/.test(kind)
+        ? "room"
+        : /apartment|flat/.test(kind)
+          ? "apartment"
+          : "house");
+  const furnishing = String(listing.furnishingStatus || listing.furnished || "")
+    .toLowerCase()
+    .replace(/[ -]+/g, "_");
   const agencyFeeAmount = optionalNumber(listing.agencyFeeAmount ?? listing.agencyFee);
   const legalFeeAmount = optionalNumber(listing.legalFeeAmount ?? listing.legalFee);
   return {
@@ -135,7 +150,9 @@ export function toBackendPropertyPayload(listing) {
     propertyType,
     propertySubtype: subtype || null,
     listingMode: listing.listingMode === "shortlet" ? "shortlet" : "long_term",
-    ...(typeof listing.ownerUserId === "string" && listing.ownerUserId ? { ownerUserId: listing.ownerUserId } : {}),
+    ...(typeof listing.ownerUserId === "string" && listing.ownerUserId
+      ? { ownerUserId: listing.ownerUserId }
+      : {}),
     priceAmount: Number(listing.priceAmount ?? listing.price),
     currency: String(listing.currency || "NGN").toUpperCase(),
     pricePeriod: listing.pricePeriod || "yearly",
@@ -153,8 +170,12 @@ export function toBackendPropertyPayload(listing) {
     yearBuilt: optionalNumber(listing.yearBuilt),
     parkingSpaces: optionalNumber(listing.parkingSpaces ?? listing.parking),
     sizeSqm: optionalNumber(listing.sizeSqm ?? listing.sqm),
-    furnishingStatus: ["furnished", "semi_furnished", "unfurnished"].includes(furnishing) ? furnishing : null,
-    floorPlanUrl: /^https:\/\//i.test(String(listing.floorPlanUrl ?? listing.floorPlan ?? "")) ? String(listing.floorPlanUrl ?? listing.floorPlan) : null,
+    furnishingStatus: ["furnished", "semi_furnished", "unfurnished"].includes(furnishing)
+      ? furnishing
+      : null,
+    floorPlanUrl: /^https:\/\//i.test(String(listing.floorPlanUrl ?? listing.floorPlan ?? ""))
+      ? String(listing.floorPlanUrl ?? listing.floorPlan)
+      : null,
     serviceChargeAmount: Number(listing.serviceChargeAmount ?? listing.service ?? 0) || 0,
     cautionDepositAmount: Number(listing.cautionDepositAmount ?? listing.deposit ?? 0) || 0,
     agencyFeeAmount,
@@ -162,6 +183,6 @@ export function toBackendPropertyPayload(listing) {
     legalFeeAmount,
     legalFeePercent: legalFeeAmount == null ? Number(listing.legalFeePercent ?? 5) : 0,
     amenities: Array.isArray(listing.amenities) ? listing.amenities : [],
-    features: Array.isArray(listing.features) ? listing.features : []
+    features: Array.isArray(listing.features) ? listing.features : [],
   };
 }

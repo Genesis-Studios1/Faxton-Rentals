@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { removeBackendSavedProperty, saveBackendProperty } from "../public/js/api-saved-properties.js";
+import {
+  removeBackendSavedProperty,
+  saveBackendProperty,
+} from "../public/js/api-saved-properties.js";
 
 test("saved-property mutations reject malformed IDs before any network request", async () => {
   await assert.rejects(() => saveBackendProperty("not-a-uuid"), /valid property identifier/);
