@@ -138,6 +138,10 @@ service cloud.firestore {
               || (!('dateOfBirth' in resource.data) && !('dateOfBirthAt' in resource.data)
                 && request.resource.data.dateOfBirth is string && request.resource.data.dateOfBirth.size() == 10
                 && request.resource.data.dateOfBirthAt is timestamp
+                && request.resource.data.dateOfBirthAt.date() <= timestamp.date(request.time.year() - 18, request.time.month(), request.time.day()))
+              || (!('dateOfBirthAt' in resource.data)
+                && request.resource.data.get('dateOfBirth', null) == resource.data.get('dateOfBirth', null)
+                && request.resource.data.dateOfBirthAt is timestamp
                 && request.resource.data.dateOfBirthAt.date() <= timestamp.date(request.time.year() - 18, request.time.month(), request.time.day())))
           && request.resource.data.get('banned', false) == resource.data.get('banned', false)
           && request.resource.data.get('verified', false) == resource.data.get('verified', false)
