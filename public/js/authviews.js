@@ -812,11 +812,11 @@ const setupArt = (role, step) => {
     ],
   };
   const copy = (scenes[role] || scenes.renter)[step] || ["A better rental experience", "A few details make Faxton work better for you."];
-  const palettes = [["#d8f2e6", "#168a68"], ["#dcecf7", "#367e9e"], ["#f7e9d8", "#bb8245"], ["#e8e2f6", "#7862a8"], ["#d8f2e6", "#168a68"]];
+  const palettes = [["#d8f2e6", "#168a68"], ["#e5f3ea", "#137d5f"], ["#cdebdc", "#087b55"], ["#eaf6ef", "#168a68"], ["#d8f2e6", "#168a68"]];
   const [wash, accent] = palettes[step % palettes.length];
   const building = role === "agency" || role === "agent";
   return `<div class="obp-art" role="img" aria-label="${copy[0]}. ${copy[1]}">
-    <div class="obp-art-copy"><span>YOUR FAxton JOURNEY</span><b>${copy[0]}</b><small>${copy[1]}</small></div>
+    <div class="obp-art-copy"><span>YOUR FAXTON JOURNEY</span><b>${copy[0]}</b><small>${copy[1]}</small></div>
     <svg class="obp-art-scene" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
       <circle cx="225" cy="42" r="27" fill="${accent}" opacity=".13"/>
       <path d="M15 166c38-20 69-18 103-2 42 20 78 14 112-2 23-11 39-10 55-1v29H15z" fill="${accent}" opacity=".12"/>
