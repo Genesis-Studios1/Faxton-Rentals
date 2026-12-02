@@ -141,7 +141,7 @@ export async function route(ctx) {
   if (path === "/myhome" || path.startsWith("/myhome/"))
     return (await import("./myhome.js")).myHomePage(ctx, path.split("/")[2] || "");
   if (path === "/tenants" || path.startsWith("/tenants/"))
-    return (await import("./tenants.js")).tenantsPage(ctx, path.split("/")[2] || "maintenance");
+    return (await import("./tenants.js")).tenantsPage(ctx, path.split("/")[2] || "");
   if (path === "/agreements") return (await import("./tenancy.js")).tenancyPage(ctx);
   if (path === "/agent-access")
     return (await import("./phase8-agent-access.js")).agentAccessPage(ctx);
