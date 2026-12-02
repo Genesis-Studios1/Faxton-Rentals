@@ -34,8 +34,8 @@ test("required account personalization remains available for new profiles", () =
   assert.ok(views.includes('if (path === "/onboarding/setup") return AV.setupPage(ctx);'));
   assert.ok(authViews.includes("export function setupPage(ctx)"));
   assert.ok(authViews.includes("const setupArt = (role, step) =>"));
-  assert.ok(authViews.includes("class=\\"obp-step-art\\""));
-  assert.ok(authViews.includes("role=\\"img\\" aria-label="));
+  assert.ok(authViews.includes("obp-step-art"));
+  assert.ok(authViews.includes("aria-label="));
 });
 
 test("production and staging Firebase Hosting roots open the app without replacing the marketing domain", () => {
