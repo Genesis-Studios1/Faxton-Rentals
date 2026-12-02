@@ -1413,12 +1413,37 @@ function wireNotes() {
     }
   });
 }
+const notificationPings = new Map();
+function notifyIncoming(title, body = "", type = "message") {
+  const label = String(title || "New Faxton update").trim();
+  const detail = String(body || "").trim();
+  const key = type + "|" + label + "|" + detail;
+  const now = Date.now();
+  if (now - (notificationPings.get(key) || 0) < 8000) return;
+  notificationPings.set(key, now);
+  if (notificationPings.size > 40) {
+    for (const [oldKey, stamp] of notificationPings) {
+      if (now - stamp > 30000) notificationPings.delete(oldKey);
+    }
+  }
+  if (document.visibilityState === "visible") {
+    toast(label + (detail ? ": " + detail : ""));
+  } else {
+    sysNotify(label, detail);
+  }
+  playSound(type === "offer" || type === "staff" ? "staff" : "message");
+}
 function showNotification(n) {
+  const type = String(n.type || n.kind || "");
+  const offer = /offer|rental_offer/i.test(type);
   if (n.kind === "verified") {
     markNotificationRead(n.id);
     verifiedPopup(n.title, n.body, "Go to my dashboard", () => go("#" + (roleHome() || "/")));
-  } else toast(n.title + (n.body ? ": " + n.body : ""));
-  sysNotify(n.title, n.body);
+    playSound("staff");
+    sysNotify(n.title, n.body);
+  } else {
+    notifyIncoming(n.title, n.body, offer || /staff|verified|rejected/i.test(type) ? "offer" : "message");
+  }
 }
 export async function refreshProfile() {
   if (S.user) S.profile = await getProfile(S.user.uid);
@@ -1916,16 +1941,26 @@ async function refreshAuthState(u) {
         render();
     });
     S.unsubNotes?.();
+    const notesWatchStartedAt = Date.now();
+    let firstNotesSnapshot = true;
     S.unsubNotes = watchAllNotifications(u.uid, (list) => {
+      if (S.user?.uid !== u.uid) return;
       S.notes = list;
       paintBell();
-      list
-        .filter((n) => !n.read)
-        .forEach((n) => {
-          if (S.shownNotes.has(n.id)) return;
-          S.shownNotes.add(n.id);
-          showNotification(n);
-        });
+      const unseen = list.filter((n) => !n.read && !S.shownNotes.has(n.id));
+      unseen.forEach((n) => S.shownNotes.add(n.id));
+      const fresh = firstNotesSnapshot
+        ? unseen.filter((n) => {
+            const created = n.createdAt?.seconds
+              ? n.createdAt.seconds * 1000
+              : n.createdAt instanceof Date
+                ? n.createdAt.getTime()
+                : Date.parse(n.createdAt || "") || 0;
+            return created >= notesWatchStartedAt - 8000;
+          })
+        : unseen;
+      firstNotesSnapshot = false;
+      fresh.forEach(showNotification);
       if ($("#notePanel")) drawNotes();
     });
     S.isOwner = false;
@@ -2067,13 +2102,13 @@ async function refreshAuthState(u) {
       const n = c.filter((x) => x.unread && x.id !== open).length;
       if (freshMessages.length) {
         const count = freshMessages.length;
-        sysNotify(
-          "New message",
+        notifyIncoming(
+          count === 1 ? "New message" : `${count} new messages`,
           count === 1
             ? "You have a new message on Faxton Rentals."
-            : `You have ${count} new messages on Faxton Rentals.`
+            : `You have ${count} new messages on Faxton Rentals.`,
+          "message"
         );
-        playSound("message");
       }
       if (n === S.unread) return;
       S.unread = n;
@@ -2083,6 +2118,13 @@ async function refreshAuthState(u) {
       });
     });
 }
+window.addEventListener("faxton:push-message", (event) => {
+  const detail = event.detail || {};
+  notifyIncoming(detail.title || "Faxton Rentals", detail.body || "You have a new update.", "message");
+});
+window.addEventListener("faxton:push-action", () => {
+  if (S.user) go("#/notifications");
+});
 onAuthStateChanged(auth, async (u) => {
   try {
     await refreshAuthState(u);
