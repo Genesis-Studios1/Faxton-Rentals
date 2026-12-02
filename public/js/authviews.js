@@ -1,7 +1,7 @@
-// Onboarding, sign up / log in and forgot password. One responsive layout for phones and desktops.
-// Styling lives in css/auth.css (classes au-*, ob2-*). Behaviour that other code relies on is kept:
+// Account setup, sign up / log in and forgot password. One responsive layout for phones and desktops.
+// Styling lives in css/auth.css (classes au-* and obp-*). Behaviour that other code relies on is kept:
 // ids #f #err #email #password #name #terms #remember #forgot #google #avBtn #avFile, [data-role] tabs, the signupDraft in sessionStorage.
-import { $, $$, esc, icon, logoMark } from "./ui.js";
+import { $, $, esc, icon } from "./ui.js";
 import { GOOGLE, EMAIL_RE, authErr, strength, fieldHtml, fieldError } from "./authkit.js";
 import {
   ROLE_INFO,
@@ -39,107 +39,6 @@ const safeSet = (k, v, s = sessionStorage) => {
     s.setItem(k, v);
   } catch {}
 };
-const logoLink = (cls = "", href = "#/") =>
-  `<a class="${cls}" href="${href}" aria-label="Faxton Rentals">${logoMark()}<span class="logo-word"><b>Faxton</b> Rentals</span></a>`;
-
-// ---------- onboarding (3 screens) ----------
-const OB = [
-  {
-    eyebrow: "Find your space",
-    h1: "A home that fits<br>your life.",
-    lead: "Explore rental homes across Nigeria. Find the space that feels right for you.",
-    img: "ob-1",
-    alt: "A modern white and timber duplex surrounded by palms",
-    cta: "Continue",
-    next: "#/onboarding/2",
-    chip: `<span class="ob2-chip-ic">${icon("pin", 18, 1.8)}</span><span><b>Lekki, Lagos</b></span>`,
-    feats: [
-      ["search", "Search by neighbourhood", "Find homes in your preferred locations"],
-      ["sliders3", "Filter by budget and bedrooms", "Narrow down to what suits you"],
-      ["heart", "Save your favourite homes", "Keep track of places you love"],
-    ],
-  },
-  {
-    eyebrow: "See it for yourself",
-    h1: "Find a time.<br>Take a tour.",
-    lead: "Speak with an agent and book a viewing from their available times.",
-    img: "ob-2",
-    alt: "A bright living room with a view over the Lagos skyline",
-    cta: "Continue",
-    next: "#/onboarding/3",
-    chip: `<span class="ob2-chip-ic ok">${icon("check", 18, 2.4)}</span><span><b>Viewing confirmed</b><small>Saturday, 10:00 AM</small></span>`,
-    feats: [
-      ["cal", "Choose an available slot", "Pick a time that works for you"],
-      ["msg", "Chat before your visit", "Ask questions and confirm details"],
-      ["list", "Keep track of your viewings", "All your visits in one place"],
-    ],
-  },
-  {
-    eyebrow: "Make yourself at home",
-    h1: "Your rental life,<br>all in one place.",
-    lead: "Keep your applications, documents and conversations together.",
-    img: "ob-3",
-    alt: "A dining room with a city view",
-    cta: "Get started",
-    next: "#/signup",
-    chip: `<span class="ob2-chip-ic">${icon("doc", 18, 1.8)}</span><span><b>My rental</b><small>Application approved</small></span>`,
-    feats: [
-      ["doc", "Track your rental application", "See every step of your progress"],
-      ["folder", "Access your tenancy documents", "Agreements and receipts, safely stored"],
-      ["chatdots", "Stay connected with your agent", "Messages and updates in one place"],
-    ],
-  },
-];
-export function onboarding(ctx, n) {
-  const s = OB[n - 1],
-    back = n > 1 ? `#/onboarding/${n - 1}` : null;
-  const html = `<div class="ob2" data-step="${n}">
-    <header class="ob2-head"><div class="ob2-in">${logoLink("ob2-logo", "#/onboarding/1")}<a class="ob2-skip" href="#/login">Skip ${icon("arrow", 18, 1.8)}</a></div></header>
-    <main class="ob2-main ob2-in" id="obMain" aria-labelledby="obH">
-      <section class="ob2-text">
-        <p class="ob2-eyebrow">${s.eyebrow}</p><h1 id="obH">${s.h1}</h1><p class="ob2-lead">${s.lead}</p>
-        <ul class="ob2-feats">${s.feats.map(([ic, t, d]) => `<li><span class="ob2-fi">${icon(ic, 22, 1.7)}</span><span class="ob2-ft"><b>${t}</b><small>${d}</small></span><span class="ob2-ch" aria-hidden="true">${icon("chevR", 18, 1.8)}</span></li>`).join("")}</ul>
-        ${n === 3 ? `<p class="ob2-have">Already have an account? <a href="#/login">Sign in</a></p>` : ""}
-      </section>
-      <figure class="ob2-img"><img src="img/${s.img}.webp" alt="${esc(s.alt)}" ${n === 1 ? "" : 'loading="eager"'} decoding="async"><figcaption class="ob2-chip">${s.chip}</figcaption></figure>
-    </main>
-    <footer class="ob2-foot"><div class="ob2-in ob2-foot-in">
-      ${back ? `<a class="ob2-btn back" href="${back}">${icon("left", 18, 1.8)} Back</a>` : `<span class="ob2-btn back off" aria-disabled="true">${icon("left", 18, 1.8)} Back</span>`}
-      <div class="ob2-prog" role="img" aria-label="Step ${n} of 3"><div class="ob2-bars">${[1, 2, 3].map((i) => `<i class="${i === n ? "on" : i < n ? "done" : ""}"></i>`).join("")}</div><span class="num">0${n} / 03</span></div>
-      <a class="ob2-btn cta" href="${s.next}">${s.cta} ${icon("arrow", 18, 1.9)}</a></div></footer></div>`;
-  return {
-    full: true,
-    title: "Welcome",
-    html,
-    mount(root) {
-      // Swipe left or right to move between the three screens on a phone.
-      const m = $("#obMain", root);
-      let x0 = 0,
-        y0 = 0;
-      m.addEventListener(
-        "touchstart",
-        (e) => {
-          x0 = e.touches[0].clientX;
-          y0 = e.touches[0].clientY;
-        },
-        { passive: true }
-      );
-      m.addEventListener(
-        "touchend",
-        (e) => {
-          const t = e.changedTouches[0],
-            dx = t.clientX - x0,
-            dy = t.clientY - y0;
-          if (Math.abs(dx) < 70 || Math.abs(dy) > 50) return;
-          if (dx < 0) ctx.go(s.next);
-          else if (back) ctx.go(back);
-        },
-        { passive: true }
-      );
-    },
-  };
-}
-
 // ---------- sign up / log in ----------
 export function authPage(ctx, mode) {
   const login = mode === "login",
