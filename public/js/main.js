@@ -6,6 +6,7 @@ import {
   reauthenticateWithCredential,
   reauthenticateWithPopup,
 } from "./firebase.js";
+import { isAtLeast18 } from "./age.js";
 import { GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   onAuthStateChanged,
@@ -960,6 +961,9 @@ async function ensureProfile(u, extra = {}) {
     const result = await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       if (snap.exists()) return { profile: snap.data(), created: false };
+      if (!isAtLeast18(intent.dateOfBirth)) {
+        throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
+      }
       const role = intent.role || "renter";
       const d = {
         name: u.displayName || intent.name || "",
@@ -1060,6 +1064,9 @@ async function signIn(email, pw, remember = true) {
 }
 let pendingSignupProfileIntent = null;
 async function signUp(name, email, pw, role, details, photo, residence, dateOfBirth) {
+  if (!isAtLeast18(dateOfBirth)) {
+    throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
+  }
   pendingSignupProfileIntent = {
     name,
     role: ["agent", "landlord", "agency"].includes(role) ? role : "renter",
