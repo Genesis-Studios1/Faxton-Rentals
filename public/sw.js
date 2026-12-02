@@ -10,7 +10,7 @@
 //  - A new release waits until the person taps "Reload" in the "A new version is ready" message (see js/robust.js).
 //
 // RELEASE: BUILD below must equal BUILD in js/ui.js and the ?v= in public/app/index.html. Run `node scripts/check-release.mjs` before deploying.
-const BUILD = "2026-12-02.1";
+const BUILD = "2026-12-02.2";
 const PRE = "faxton-" + BUILD; // saved on install, thrown away on the next release
 const RT = "faxton-rt"; // pictures, fonts, SDK scripts picked up while browsing (size-capped, survives releases)
 const RT_MAX = 160;
@@ -34,7 +34,6 @@ const CORE = [
   "css/auth.css" + V,
   "css/robust.css" + V,
   "js/boot.js" + V,
-  "js/splash-assets.js" + V,
   "js/robust.js" + V,
   "js/main.js" + V,
   "js/lightbox.js" + V,
@@ -42,9 +41,6 @@ const CORE = [
 // Nice to have offline: the rest of the app's modules and the first screens' pictures. A missing one never breaks the install.
 const EXTRA = [
   "assets/mark.svg",
-  "img/splash-base.webp",
-  "img/splash-lines.webp",
-  "img/splash-final.webp",
   "icons/icon-192.png",
   "icons/favicon.svg?v=2",
   "fonts/inter-latin-400-normal.woff2",
