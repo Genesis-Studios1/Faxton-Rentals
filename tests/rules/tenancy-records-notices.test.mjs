@@ -31,7 +31,11 @@ await env.withSecurityRulesDisabled(async (c) => {
     ["lord", "landlord"],
     ["oth", "renter"],
   ])
-    await setDoc(doc(d, "users/" + u), { role: r });
+    await setDoc(doc(d, "users/" + u), {
+      role: r,
+      ...(u === "ten" ? { dateOfBirthAt: new Date("1990-01-01T00:00:00.000Z") } : {}),
+      ...(u === "oth" ? { dateOfBirthAt: new Date("2010-06-15T00:00:00.000Z") } : {}),
+    });
   await setDoc(doc(d, "listings/l1"), { ownerUid: "lord", status: "active", title: "Home" });
   await setDoc(doc(d, "applications/a1"), {
     uid: "ten",
