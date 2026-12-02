@@ -408,7 +408,7 @@ async function ensureApprovedTenancy(a) {
   if (existing.exists()) return existing.data();
 
   const snapshot = a.listingSnapshot || {};
-  const moveIn = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(a.moveIn || ""))
+  const moveIn = /^\d{4}-\d{2}-\d{2}$/.test(String(a.moveIn || ""))
     ? String(a.moveIn) : new Date().toISOString().slice(0, 10);
   const start = new Date(`${moveIn}T00:00:00`);
   const end = new Date(start);
