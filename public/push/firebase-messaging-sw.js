@@ -19,7 +19,7 @@ messaging.onBackgroundMessage((payload) => {
     icon: "/assets/mark.svg",
     badge: "/icons/icon-192.png",
     tag: "faxton-update",
-    data: { url: "/app/" },
+    data: { url: payload.data?.url || "/app/#/notifications" },
   };
   return self.registration.showNotification(title, options);
 });
