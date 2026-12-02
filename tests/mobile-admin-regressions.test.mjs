@@ -81,6 +81,13 @@ test("mobile homepage uses a smaller responsive hero asset", () => {
   assert.ok(home.includes('src="img/hero-hd.webp"'));
 });
 
+test("browser notification permission remains available before FCM web push is configured", () => {
+  const main = source("../public/js/main.js");
+  assert.ok(main.includes('const browserReady = "Notification" in window;'));
+  assert.ok(main.includes('Notification.requestPermission()'));
+  assert.ok(main.includes("Browser notifications are on."));
+});
+
 test("background push opens the message, offer or notification screen from the payload", () => {
   const worker = source("../public/push/firebase-messaging-sw.js");
   assert.ok(worker.includes('payload.data?.url || "/app/#/notifications"'));
