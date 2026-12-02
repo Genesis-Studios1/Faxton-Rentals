@@ -1667,10 +1667,15 @@ export function addProperty(ctx, done) {
     "Gym",
     "Wi-Fi",
   ];
+  let photoPreviewUrls = [];
   const d = dialog({
-    title: "Add a property",
+    title: "Create a listing",
     size: "lg",
     icon: "home",
+    onClose: () => {
+      photoPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
+      photoPreviewUrls = [];
+    },
     body: `<form id="np" class="ax-form np-form" novalidate><div class="np-intro full"><span class="nl-intro-icon">${I("home", 20)}</span><div><strong>Bring your property to Faxton</strong><p>Complete the details below. Your listing will be reviewed before it goes live.</p></div></div>
     <label class="ax-field full"><span>Title</span><input class="ax-input" name="title" required maxlength="80" placeholder="3 Bedroom Apartment"></label>
     ${locFields({ style: "ax", flow: true, ids: { country: "npCountry", state: "npState", lga: "npLga" }, area: { id: "npArea", name: "area", label: "Area / neighbourhood", ph: "e.g. Lekki Phase 1" }, cityId: "npCity" })}
@@ -1733,8 +1738,95 @@ export function addProperty(ctx, done) {
       <div class="np-upload-track"><span id="npUploadBar"></span></div>
     </div>
     <p class="ax-err full" id="npe" role="alert"></p></form>`,
-    footer: `${btn("Cancel", { attrs: "data-x" })}${btn("Submit for review", { v: "primary", attrs: "data-ok" })}`,
+    footer: `${btn("Cancel", { attrs: "data-x" })}<span class="np-footer-spacer"></span>${btn("Back", { attrs: 'id="npBack" hidden' })}${btn("Continue", { v: "primary", attrs: 'id="npNext"' })}${btn("Submit for review", { v: "primary", attrs: "data-ok hidden" })}`,
   });
+  const form = $("#np", d.el);
+  const stepInfo = [
+    { label: "Basics", title: "Start with the basics", hint: "Give the property a clear name and choose what you are listing." },
+    { label: "Location", title: "Where can people find it?", hint: "Add the neighbourhood and exact location so renters know where to look." },
+    { label: "Details", title: "Tell us about the home", hint: "Share the rooms, building details and features that make it useful." },
+    { label: "Pricing", title: "Set the rental costs", hint: "Show the rent and other charges clearly before people enquire." },
+    { label: "Photos", title: "Bring the property to life", hint: "Add a description, clear photos and an optional walkthrough video." },
+    { label: "Review", title: "Check everything before sending", hint: "Review the details. Your listing will be submitted for the Faxton team to check." },
+  ];
+  const wizardHead = document.createElement("div");
+  wizardHead.className = "np-wizard-head full";
+  wizardHead.innerHTML = `<div class="np-wizard-meta"><span>PROPERTY LISTING</span><strong id="npStepCount">Step 1 of 6</strong></div>
+    <h3 id="npWizardTitle">${stepInfo[0].title}</h3><p id="npWizardHint">${stepInfo[0].hint}</p>
+    <div class="np-wizard-progress" aria-hidden="true"><span id="npProgressFill"></span></div>
+    <div class="np-wizard-tabs" role="tablist" aria-label="Listing steps">${stepInfo.map((step, i) => `<button type="button" class="np-wizard-tab${i ? "" : " is-active"}" data-np-tab="${i}" role="tab" aria-selected="${i === 0}" aria-label="Step ${i + 1}: ${step.label}" ${i ? "disabled" : ""}><span>${String(i + 1).padStart(2, "0")}</span><small>${step.label}</small></button>`).join("")}</div>`;
+  const panels = stepInfo.map((step, i) => {
+    const panel = document.createElement("section");
+    panel.className = "np-step";
+    panel.dataset.npStep = String(i);
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-label", step.label);
+    panel.hidden = i !== 0;
+    return panel;
+  });
+  const hasName = (node, names) => names.some((name) =>
+    node.matches?.(`[name="${name}"]`) || node.querySelector(`[name="${name}"]`)
+  );
+  const originalNodes = Array.from(form.children);
+  const errorNode = originalNodes.find((node) => node.id === "npe");
+  for (const node of originalNodes) {
+    if (node === errorNode) continue;
+    let step = 2;
+    if (node.classList.contains("np-intro") ||
+        hasName(node, ["title", "propertyType", "type", "listingMode", "ownerUserId"])) {
+      step = 0;
+    } else if (node.matches?.("[data-lc]") || node.querySelector?.("[data-lc]") ||
+        hasName(node, ["streetAddress"]) || node.querySelector?.("#npLoc")) {
+      step = 1;
+    } else if (hasName(node, ["price", "service", "deposit", "agencyFee", "legalFee"])) {
+      step = 3;
+    } else if (hasName(node, ["floorPlan", "desc", "im", "vd"]) ||
+        node.querySelector?.("#npPhotoFiles, #npVideoFiles, #npUploadStatus")) {
+      step = 4;
+    }
+    panels[step].append(node);
+  }
+  const reviewPanel = panels[5];
+  reviewPanel.innerHTML = '<div class="np-review-wrap"><div class="np-review-heading"><span class="np-review-icon">${I("clipboard-check", 22)}</span><div><strong>Your listing summary</strong><p>Make sure the location, rent and property details are correct.</p></div></div><div id="npReview" class="np-review-grid" aria-live="polite"></div><p class="np-review-note">New listings are sent for review before they appear publicly. You can manage your listing from your dashboard.</p></div>';
+  form.prepend(wizardHead);
+  panels.forEach((panel) => form.append(panel));
+  if (errorNode) {
+    errorNode.classList.add("np-wizard-error");
+    form.append(errorNode);
+  }
+  let activeStep = 0;
+  const backButton = $("#npBack", d.el);
+  const nextButton = $("#npNext", d.el);
+  const finalButton = $("[data-ok]", d.el);
+  const showStep = (index) => {
+    activeStep = Math.max(0, Math.min(index, panels.length - 1));
+    panels.forEach((panel, i) => { panel.hidden = i !== activeStep; });
+    $("[data-np-tab]", d.el).forEach((tab) => {
+      const i = Number(tab.dataset.npTab);
+      tab.classList.toggle("is-active", i === activeStep);
+      tab.classList.toggle("is-done", i < activeStep);
+      tab.disabled = i > activeStep;
+      tab.setAttribute("aria-selected", String(i === activeStep));
+      tab.tabIndex = i === activeStep ? 0 : -1;
+    });
+    $("#npWizardTitle", d.el).textContent = stepInfo[activeStep].title;
+    $("#npWizardHint", d.el).textContent = stepInfo[activeStep].hint;
+    $("#npStepCount", d.el).textContent = `Step ${activeStep + 1} of ${panels.length}`;
+    $("#npProgressFill", d.el).style.width = `${((activeStep + 1) / panels.length) * 100}%`;
+    backButton.hidden = activeStep === 0;
+    nextButton.hidden = activeStep === panels.length - 1;
+    finalButton.hidden = activeStep !== panels.length - 1;
+    $("#npe", d.el).textContent = "";
+    d.body.scrollTo({ top: 0, behavior: "instant" });
+    if (activeStep === panels.length - 1) refreshListingReview();
+  };
+  $("[data-np-tab]", d.el).forEach((tab) => {
+    tab.onclick = () => {
+      const target = Number(tab.dataset.npTab);
+      if (target < activeStep) showStep(target);
+    };
+  });
+
   const loc = mountLoc(d.el, {
     ids: { country: "npCountry", state: "npState", lga: "npLga" },
     area: { id: "npArea" },
@@ -1860,6 +1952,140 @@ export function addProperty(ctx, done) {
     const files = Array.from($("#npVideoFiles", d.el).files || []);
     $("#npVideoFiles", d.el).title = files.length ? `${files.length} video file selected` : "";
   });
+
+  const photoInput = $("#npPhotoFiles", d.el);
+  const videoInput = $("#npVideoFiles", d.el);
+  const photoField = photoInput.closest(".ax-field");
+  const videoField = videoInput.closest(".ax-field");
+  const photoPreview = document.createElement("div");
+  photoPreview.className = "np-photo-preview";
+  photoPreview.setAttribute("aria-live", "polite");
+  photoField.append(photoPreview);
+  const videoSummary = document.createElement("p");
+  videoSummary.className = "np-video-summary";
+  videoSummary.setAttribute("aria-live", "polite");
+  videoField.append(videoSummary);
+  const renderPhotoPreview = () => {
+    photoPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
+    photoPreviewUrls = [];
+    photoPreview.replaceChildren();
+    const files = Array.from(photoInput.files || []);
+    if (!files.length) {
+      photoPreview.textContent = "Your selected photos will appear here.";
+      return;
+    }
+    const count = document.createElement("p");
+    count.className = "np-photo-count";
+    count.textContent = `${files.length} of 30 photos selected`;
+    photoPreview.append(count);
+    const grid = document.createElement("div");
+    grid.className = "np-photo-grid";
+    files.slice(0, 30).forEach((file) => {
+      const url = URL.createObjectURL(file);
+      photoPreviewUrls.push(url);
+      const figure = document.createElement("figure");
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = file.name;
+      const caption = document.createElement("figcaption");
+      caption.textContent = file.name;
+      figure.append(image, caption);
+      grid.append(figure);
+    });
+    photoPreview.append(grid);
+  };
+  const renderVideoSummary = () => {
+    const file = videoInput.files?.[0];
+    videoSummary.textContent = file ? `Selected video: ${file.name}` : "No video selected (optional).";
+  };
+  renderPhotoPreview();
+  renderVideoSummary();
+
+  const readValue = (name) => String(form.elements.namedItem(name)?.value || "").trim();
+  function refreshListingReview() {
+    const L = loc.commit();
+    const locationText = [readValue("area"), L.lga, L.state, L.country]
+      .filter((value, index, all) => value && all.indexOf(value) === index)
+      .join(", ");
+    const propertyType = $("#npPropertyType", d.el);
+    const mode = readValue("listingMode") === "shortlet" ? "Shortlet" : "Long-term rental";
+    const photoCount = photoInput.files?.length || 0;
+    const videoCount = videoInput.files?.length || 0;
+    const row = (label, value) => `<div class="np-review-item"><span>${esc(label)}</span><strong>${esc(value || "Not added")}</strong></div>`;
+    $("#npReview", d.el).innerHTML = [
+      row("Property", readValue("title")),
+      row("Type", [propertyType?.selectedOptions?.[0]?.textContent, readValue("type")].filter(Boolean).join(" · ")),
+      row("Listing", mode),
+      row("Location", locationText),
+      row("Yearly rent", readValue("price") ? naira(readValue("price")) : ""),
+      row("Bedrooms / bathrooms", `${readValue("beds") || "—"} / ${readValue("baths") || "—"}`),
+      row("Photos", `${photoCount} selected`),
+      row("Video", videoCount ? "1 selected" : "Not added"),
+      row("Map pin", where ? "Location pin added" : "No map pin"),
+    ].join("");
+  }
+  const showWizardError = (message, field) => {
+    const error = $("#npe", d.el);
+    error.textContent = message;
+    field?.focus?.({ preventScroll: true });
+    field?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    return false;
+  };
+  const validateWizardStep = async () => {
+    const error = $("#npe", d.el);
+    error.textContent = "";
+    if (activeStep === 0) {
+      for (const [name, message] of [
+        ["title", "Add a title for this property."],
+        ["propertyType", "Choose the property type."],
+        ["type", "Choose the property subtype."],
+        ["listingMode", "Choose a listing type."],
+      ]) {
+        const field = form.elements.namedItem(name);
+        if (!String(field?.value || "").trim()) return showWizardError(message, field);
+      }
+    }
+    if (activeStep === 1) {
+      const L = loc.commit();
+      const message = listingLocError(L, readValue("area"));
+      if (message) return showWizardError(message, $("#npArea", d.el));
+      const { apiConfigured } = await import("./api-client.js");
+      if (apiConfigured() && readValue("streetAddress").length < 3)
+        return showWizardError("Add the private street address, including the house number and street name.", form.elements.namedItem("streetAddress"));
+    }
+    if (activeStep === 2) {
+      const invalid = Array.from(panels[2].querySelectorAll("input, select, textarea"))
+        .find((field) => !field.checkValidity());
+      if (invalid) return showWizardError(invalid.validationMessage || "Check this property detail.", invalid);
+    }
+    if (activeStep === 3 && !(Number(readValue("price")) > 0))
+      return showWizardError("Enter a yearly rent greater than zero.", form.elements.namedItem("price"));
+    if (activeStep === 4) {
+      const files = Array.from(photoInput.files || []);
+      const videos = Array.from(videoInput.files || []);
+      const mediaCore = await import("./listing-media-core.js");
+      const mediaError = mediaCore.validateListingMedia(files, videos);
+      if (mediaError) return showWizardError(mediaError, photoInput);
+      const { apiConfigured } = await import("./api-client.js");
+      if (apiConfigured() && !files.length)
+        return showWizardError("Add at least one property photo before continuing.", photoInput);
+    }
+    return true;
+  };
+  backButton.onclick = () => showStep(activeStep - 1);
+  nextButton.onclick = async () => {
+    nextButton.disabled = true;
+    try {
+      if (await validateWizardStep()) showStep(activeStep + 1);
+    } catch (error) {
+      showWizardError(fe(error));
+    } finally {
+      nextButton.disabled = false;
+    }
+  };
+  showStep(0);
+  [photoInput, videoInput].forEach((input) => input.addEventListener("change", refreshListingReview));
+
 
   $("[data-ok]", d.el).onclick = async (e) => {
     const form = $("#np", d.el);
