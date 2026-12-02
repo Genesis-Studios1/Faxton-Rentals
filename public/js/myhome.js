@@ -647,7 +647,14 @@ export async function myHomePage(ctx, tab = "") {
         const m =
           modal(`<div class="of-dlg"><h2>${icon("wrench", 22)} Report a problem</h2><p class="muted">Your landlord is told straight away.</p><div class="mm-chips" id="rqC">${CATS.map(([c], i) => `<button type="button" class="mm-c ${i ? "" : "on"}" data-c="${c}">${c}</button>`).join("")}</div>
         <label class="rf-fl" style="margin-top:12px">What’s wrong?<input id="rqT" maxlength="100" placeholder="e.g. Kitchen tap is leaking"></label><label class="rf-fl">Details<textarea id="rqD" rows="3" maxlength="800" placeholder="Where is it, and since when?"></textarea></label>
-        <div class="f2"><label class="rf-fl">Priority<select id="rqP"><option>Normal</option><option>Urgent</option><option>Low</option></select></label><label class="rf-fl">Photo (optional)<input type="file" id="rqF" accept="image/*"></label></div><p class="err" id="rqE" role="alert"></p><div class="a2-act"><button class="btn" id="rqNo">Cancel</button><button class="btn primary" id="rqGo">Send request</button></div></div>`);
+        <div class="f2"><label class="rf-fl">Priority<select id="rqP"><option>Normal</option><option>Urgent</option><option>Low</option></select></label>
+        <div class="rf-upload-drop rf-upload-drop--compact" id="rqDrop" role="group" aria-label="Attach an optional maintenance photo" tabindex="0">
+          <span class="rf-upload-drop-ic">${icon("camera", 22)}</span>
+          <div class="rf-upload-drop-copy"><b>Photo evidence <span class="rf-optl">(optional)</span></b><small>JPG, PNG or WebP · one photo</small><span id="rqPhotoName" role="status" aria-live="polite">No photo selected</span></div>
+          <button type="button" class="btn sm" id="rqChoose">${icon("image", 16)} Choose photo</button>
+          <input type="file" id="rqF" accept="image/jpeg,image/png,image/webp" hidden>
+        </div></div>
+        <div class="rf-upload-preview" id="rqPhotoPreview" hidden></div><p class="err" id="rqE" role="alert"></p><div class="a2-act"><button class="btn" id="rqNo">Cancel</button><button class="btn primary" id="rqGo">Send request</button></div></div>`);
         $$("[data-c]", m.el).forEach(
           (b) =>
             (b.onclick = () => {
@@ -655,15 +662,68 @@ export async function myHomePage(ctx, tab = "") {
               $$("[data-c]", m.el).forEach((x) => x.classList.toggle("on", x === b));
             })
         );
-        $("#rqF", m.el).onchange = async (e) => {
-          const f = e.target.files[0];
-          if (!f) return;
+        const photoInput = $("#rqF", m.el);
+        const photoDrop = $("#rqDrop", m.el);
+        const photoName = $("#rqPhotoName", m.el);
+        const photoPreview = $("#rqPhotoPreview", m.el);
+        const clearPhoto = () => {
+          photo = "";
+          photoInput.value = "";
+          photoName.textContent = "No photo selected";
+          photoPreview.hidden = true;
+          photoPreview.replaceChildren();
+        };
+        const processPhoto = async (file) => {
+          if (!file) return;
+          $("#rqE", m.el).textContent = "";
+          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            photoName.textContent = "Choose a JPG, PNG or WebP image";
+            return ($("#rqE", m.el).textContent = "Choose a JPG, PNG or WebP photo.");
+          }
+          if (file.size > 10 * 1024 * 1024) {
+            photoName.textContent = "Photo is larger than 10 MB";
+            return ($("#rqE", m.el).textContent = "Choose a photo smaller than 10 MB.");
+          }
+          photoName.textContent = "Preparing " + file.name + "…";
           try {
-            photo = await shrink(f);
-          } catch (x) {
-            $("#rqE", m.el).textContent = x.message;
+            photo = await shrink(file);
+            photoName.textContent = file.name + " · ready";
+            photoPreview.innerHTML = `<figure><img src="${esc(photo)}" alt="Selected maintenance photo"><figcaption>${esc(file.name)}</figcaption><button type="button" class="rf-upload-remove" id="rqRemovePhoto" aria-label="Remove selected photo">${icon("x", 16)}</button></figure>`;
+            photoPreview.hidden = false;
+            $("#rqRemovePhoto", m.el).onclick = clearPhoto;
+          } catch (error) {
+            photo = "";
+            photoName.textContent = "Photo could not be prepared";
+            $("#rqE", m.el).textContent = error.message || "That picture couldn’t be read.";
           }
         };
+        const choosePhoto = () => photoInput.click();
+        $("#rqChoose", m.el).onclick = (e) => {
+          e.stopPropagation();
+          choosePhoto();
+        };
+        photoDrop.onclick = (e) => {
+          if (!e.target.closest("button")) choosePhoto();
+        };
+        photoDrop.onkeydown = (e) => {
+          if (e.target !== photoDrop || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          choosePhoto();
+        };
+        ["dragenter", "dragover"].forEach((type) => photoDrop.addEventListener(type, (e) => {
+          e.preventDefault();
+          photoDrop.classList.add("is-dragging");
+        }));
+        ["dragleave", "drop"].forEach((type) => photoDrop.addEventListener(type, (e) => {
+          e.preventDefault();
+          photoDrop.classList.remove("is-dragging");
+        }));
+        photoInput.onchange = () => {
+          const file = photoInput.files?.[0];
+          photoInput.value = "";
+          processPhoto(file);
+        };
+        photoDrop.addEventListener("drop", (e) => processPhoto(e.dataTransfer?.files?.[0]));
         $("#rqNo", m.el).onclick = m.close;
         $("#rqGo", m.el).onclick = async () => {
           const t = $("#rqT", m.el).value.trim(),
