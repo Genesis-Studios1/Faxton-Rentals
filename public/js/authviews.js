@@ -811,8 +811,17 @@ const setupArt = (role, step) => {
       ["Almost ready to grow", "One final detail before your workspace opens."],
     ],
   };
-  const copy = (scenes[role] || scenes.renter)[step] || ["A better rental experience", "A few details make Faxton work better for you."];
-  const palettes = [["#d8f2e6", "#168a68"], ["#e5f3ea", "#137d5f"], ["#cdebdc", "#087b55"], ["#eaf6ef", "#168a68"], ["#d8f2e6", "#168a68"]];
+  const copy = (scenes[role] || scenes.renter)[step] || [
+    "A better rental experience",
+    "A few details make Faxton work better for you.",
+  ];
+  const palettes = [
+    ["#d8f2e6", "#168a68"],
+    ["#e5f3ea", "#137d5f"],
+    ["#cdebdc", "#087b55"],
+    ["#eaf6ef", "#168a68"],
+    ["#d8f2e6", "#168a68"],
+  ];
   const [wash, accent] = palettes[step % palettes.length];
   const building = role === "agency" || role === "agent";
   return `<div class="obp-art" role="img" aria-label="${copy[0]}. ${copy[1]}">

@@ -7335,7 +7335,6 @@ select.ax-input {
   line-height: 1.5;
 }
 
-
 /* Guided property-listing flow shared by owner, agency and agent portals. */
 .np-wizard-head {
   grid-column: 1 / -1;
@@ -7356,7 +7355,7 @@ select.ax-input {
   color: var(--ax-primary);
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: .12em;
+  letter-spacing: 0.12em;
 }
 .np-wizard-meta > strong {
   color: var(--ax-muted);
@@ -7367,7 +7366,7 @@ select.ax-input {
   margin: 0;
   color: var(--ax-head);
   font: 700 20px/1.2 var(--font-display);
-  letter-spacing: -.025em;
+  letter-spacing: -0.025em;
 }
 .np-wizard-head > p {
   margin: -3px 0 2px;
@@ -7387,7 +7386,7 @@ select.ax-input {
   height: 100%;
   border-radius: inherit;
   background: var(--ax-primary);
-  transition: width .22s ease;
+  transition: width 0.22s ease;
 }
 .np-wizard-tabs {
   display: grid;
@@ -7441,7 +7440,7 @@ select.ax-input {
 }
 .np-wizard-tab:disabled {
   cursor: not-allowed;
-  opacity: .55;
+  opacity: 0.55;
 }
 .np-step {
   grid-column: 1 / -1;
@@ -7613,8 +7612,6 @@ select.ax-input {
   grid-column: 1 / -1;
 }
 
-
-
 /* Admin property-editor media selection cards. */
 .nl-media-help {
   display: block;
@@ -7636,7 +7633,9 @@ select.ax-input {
   border: 1px dashed var(--ax-border-strong);
   border-radius: 12px;
   background: var(--ax-surface);
-  transition: border-color .16s ease, background .16s ease;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
 }
 .nl-upload-zone:focus-within {
   border-color: var(--ax-primary);
@@ -7669,7 +7668,10 @@ select.ax-input {
   background: var(--ax-surface-2);
 }
 .ax-rrow .up {
-  transition: border-color .16s ease, background .16s ease, color .16s ease;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
 }
 .ax-rrow .up:focus-visible,
 .nl-upload-zone .ax-btn:focus-visible {
@@ -7685,7 +7687,6 @@ select.ax-input {
   }
 }
 
-
 /* Guided listing wizard media dropzones. */
 .np-drop-zone {
   display: flex;
@@ -7696,7 +7697,10 @@ select.ax-input {
   border: 1px dashed var(--ax-border-strong);
   border-radius: 12px;
   background: var(--ax-surface);
-  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
 }
 .np-drop-zone.is-dragging,
 .np-drop-zone:focus-within {

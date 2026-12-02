@@ -5,7 +5,10 @@ import { test } from "node:test";
 const main = await readFile(new URL("../public/js/main.js", import.meta.url), "utf8");
 const authViews = await readFile(new URL("../public/js/authviews.js", import.meta.url), "utf8");
 const views = await readFile(new URL("../public/js/views.js", import.meta.url), "utf8");
-const redirect = await readFile(new URL("../public/js/legacy-redirect.js", import.meta.url), "utf8");
+const redirect = await readFile(
+  new URL("../public/js/legacy-redirect.js", import.meta.url),
+  "utf8"
+);
 const publicHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../public/app/index.html", import.meta.url), "utf8");
 const authCss = await readFile(new URL("../public/css/auth.css", import.meta.url), "utf8");
@@ -50,13 +53,19 @@ test("production and staging Firebase Hosting roots open the app without replaci
   assert.ok(redirect.includes('window.location.pathname === "/"'));
   assert.ok(redirect.includes('new URL("/app/", window.location.origin)'));
   assert.ok(!redirect.includes('"faxtonrentals.com"'));
-  assert.ok(!redirect.includes("display-mode") && !redirect.includes("navigator.standalone"), "standalone marketing roots must not be redirected");
+  assert.ok(
+    !redirect.includes("display-mode") && !redirect.includes("navigator.standalone"),
+    "standalone marketing roots must not be redirected"
+  );
   assert.ok(sw.includes('"legacy-redirect"'));
   assert.ok(!sw.includes("splash-assets.js"));
   assert.ok(!sw.includes("img/splash-"));
   const scriptAt = publicHtml.indexOf('<script src="/js/legacy-redirect.js"></script>');
   const cssAt = publicHtml.indexOf('<link rel="stylesheet"');
-  assert.ok(scriptAt >= 0 && cssAt >= 0 && scriptAt < cssAt, "redirect must run before marketing styles load");
+  assert.ok(
+    scriptAt >= 0 && cssAt >= 0 && scriptAt < cssAt,
+    "redirect must run before marketing styles load"
+  );
 });
 
 test("app readiness and the account lock no longer depend on a splash screen", async () => {

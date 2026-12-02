@@ -1752,12 +1752,36 @@ export function addProperty(ctx, done) {
   });
   const form = $("#np", d.el);
   const stepInfo = [
-    { label: "Basics", title: "Start with the basics", hint: "Give the property a clear name and choose what you are listing." },
-    { label: "Location", title: "Where can people find it?", hint: "Add the neighbourhood and exact location so renters know where to look." },
-    { label: "Details", title: "Tell us about the home", hint: "Share the rooms, building details and features that make it useful." },
-    { label: "Pricing", title: "Set the rental costs", hint: "Show the rent and other charges clearly before people enquire." },
-    { label: "Photos", title: "Bring the property to life", hint: "Add a description, clear photos and an optional walkthrough video." },
-    { label: "Review", title: "Check everything before sending", hint: "Review the details. Your listing will be submitted for the Faxton team to check." },
+    {
+      label: "Basics",
+      title: "Start with the basics",
+      hint: "Give the property a clear name and choose what you are listing.",
+    },
+    {
+      label: "Location",
+      title: "Where can people find it?",
+      hint: "Add the neighbourhood and exact location so renters know where to look.",
+    },
+    {
+      label: "Details",
+      title: "Tell us about the home",
+      hint: "Share the rooms, building details and features that make it useful.",
+    },
+    {
+      label: "Pricing",
+      title: "Set the rental costs",
+      hint: "Show the rent and other charges clearly before people enquire.",
+    },
+    {
+      label: "Photos",
+      title: "Bring the property to life",
+      hint: "Add a description, clear photos and an optional walkthrough video.",
+    },
+    {
+      label: "Review",
+      title: "Check everything before sending",
+      hint: "Review the details. Your listing will be submitted for the Faxton team to check.",
+    },
   ];
   const wizardHead = document.createElement("div");
   wizardHead.className = "np-wizard-head full";
@@ -1774,30 +1798,40 @@ export function addProperty(ctx, done) {
     panel.hidden = i !== 0;
     return panel;
   });
-  const hasName = (node, names) => names.some((name) =>
-    node.matches?.(`[name="${name}"]`) || node.querySelector(`[name="${name}"]`)
-  );
+  const hasName = (node, names) =>
+    names.some(
+      (name) => node.matches?.(`[name="${name}"]`) || node.querySelector(`[name="${name}"]`)
+    );
   const originalNodes = Array.from(form.children);
   const errorNode = originalNodes.find((node) => node.id === "npe");
   for (const node of originalNodes) {
     if (node === errorNode) continue;
     let step = 2;
-    if (node.classList.contains("np-intro") ||
-        hasName(node, ["title", "propertyType", "type", "listingMode", "ownerUserId"])) {
+    if (
+      node.classList.contains("np-intro") ||
+      hasName(node, ["title", "propertyType", "type", "listingMode", "ownerUserId"])
+    ) {
       step = 0;
-    } else if (node.matches?.("[data-lc]") || node.querySelector?.("[data-lc]") ||
-        hasName(node, ["streetAddress"]) || node.querySelector?.("#npLoc")) {
+    } else if (
+      node.matches?.("[data-lc]") ||
+      node.querySelector?.("[data-lc]") ||
+      hasName(node, ["streetAddress"]) ||
+      node.querySelector?.("#npLoc")
+    ) {
       step = 1;
     } else if (hasName(node, ["price", "service", "deposit", "agencyFee", "legalFee"])) {
       step = 3;
-    } else if (hasName(node, ["floorPlan", "desc", "im", "vd"]) ||
-        node.querySelector?.("#npPhotoFiles, #npVideoFiles, #npUploadStatus")) {
+    } else if (
+      hasName(node, ["floorPlan", "desc", "im", "vd"]) ||
+      node.querySelector?.("#npPhotoFiles, #npVideoFiles, #npUploadStatus")
+    ) {
       step = 4;
     }
     panels[step].append(node);
   }
   const reviewPanel = panels[5];
-  reviewPanel.innerHTML = '<div class="np-review-wrap"><div class="np-review-heading"><span class="np-review-icon" aria-hidden="true">✓</span><div><strong>Your listing summary</strong><p>Make sure the location, rent and property details are correct.</p></div></div><div id="npReview" class="np-review-grid" aria-live="polite"></div><p class="np-review-note">New listings are sent for review before they appear publicly. You can manage your listing from your dashboard.</p></div>';
+  reviewPanel.innerHTML =
+    '<div class="np-review-wrap"><div class="np-review-heading"><span class="np-review-icon" aria-hidden="true">✓</span><div><strong>Your listing summary</strong><p>Make sure the location, rent and property details are correct.</p></div></div><div id="npReview" class="np-review-grid" aria-live="polite"></div><p class="np-review-note">New listings are sent for review before they appear publicly. You can manage your listing from your dashboard.</p></div>';
   form.prepend(wizardHead);
   panels.forEach((panel) => form.append(panel));
   if (errorNode) {
@@ -1810,7 +1844,9 @@ export function addProperty(ctx, done) {
   const finalButton = $("[data-ok]", d.el);
   const showStep = (index) => {
     activeStep = Math.max(0, Math.min(index, panels.length - 1));
-    panels.forEach((panel, i) => { panel.hidden = i !== activeStep; });
+    panels.forEach((panel, i) => {
+      panel.hidden = i !== activeStep;
+    });
     $$("[data-np-tab]", d.el).forEach((tab) => {
       const i = Number(tab.dataset.npTab);
       tab.classList.toggle("is-active", i === activeStep);
@@ -1966,16 +2002,22 @@ export function addProperty(ctx, done) {
     zone.onclick = (event) => {
       if (!event.target.closest("button")) choose();
     };
-    ["dragenter", "dragover"].forEach((type) => zone.addEventListener(type, (event) => {
-      event.preventDefault();
-      zone.classList.add("is-dragging");
-    }));
-    ["dragleave", "drop"].forEach((type) => zone.addEventListener(type, (event) => {
-      event.preventDefault();
-      zone.classList.remove("is-dragging");
-    }));
+    ["dragenter", "dragover"].forEach((type) =>
+      zone.addEventListener(type, (event) => {
+        event.preventDefault();
+        zone.classList.add("is-dragging");
+      })
+    );
+    ["dragleave", "drop"].forEach((type) =>
+      zone.addEventListener(type, (event) => {
+        event.preventDefault();
+        zone.classList.remove("is-dragging");
+      })
+    );
     zone.addEventListener("drop", (event) => {
-      const dropped = Array.from(event.dataTransfer?.files || []).filter((file) => accepts.includes(file.type));
+      const dropped = Array.from(event.dataTransfer?.files || []).filter((file) =>
+        accepts.includes(file.type)
+      );
       if (!dropped.length) return toast("That file type isn’t supported here.", { tone: "bad" });
       if (typeof DataTransfer !== "function")
         return toast("Use the Choose button to select those files in this browser.");
@@ -1991,7 +2033,11 @@ export function addProperty(ctx, done) {
       choose();
     });
   };
-  wireFileDrop("#npPhotoDrop", "#npChoosePhotos", photoInput, true, ["image/jpeg", "image/png", "image/webp"]);
+  wireFileDrop("#npPhotoDrop", "#npChoosePhotos", photoInput, true, [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ]);
   wireFileDrop("#npVideoDrop", "#npChooseVideo", videoInput, false, ["video/mp4", "video/webm"]);
   photoInput.addEventListener("change", () => {
     const files = Array.from(photoInput.files || []);
@@ -2044,7 +2090,9 @@ export function addProperty(ctx, done) {
   };
   const renderVideoSummary = () => {
     const file = videoInput.files?.[0];
-    videoSummary.textContent = file ? `Selected video: ${file.name}` : "No video selected (optional).";
+    videoSummary.textContent = file
+      ? `Selected video: ${file.name}`
+      : "No video selected (optional).";
   };
   renderPhotoPreview();
   renderVideoSummary();
@@ -2059,10 +2107,16 @@ export function addProperty(ctx, done) {
     const mode = readValue("listingMode") === "shortlet" ? "Shortlet" : "Long-term rental";
     const photoCount = photoInput.files?.length || 0;
     const videoCount = videoInput.files?.length || 0;
-    const row = (label, value) => `<div class="np-review-item"><span>${esc(label)}</span><strong>${esc(value || "Not added")}</strong></div>`;
+    const row = (label, value) =>
+      `<div class="np-review-item"><span>${esc(label)}</span><strong>${esc(value || "Not added")}</strong></div>`;
     $("#npReview", d.el).innerHTML = [
       row("Property", readValue("title")),
-      row("Type", [propertyType?.selectedOptions?.[0]?.textContent, readValue("type")].filter(Boolean).join(" · ")),
+      row(
+        "Type",
+        [propertyType?.selectedOptions?.[0]?.textContent, readValue("type")]
+          .filter(Boolean)
+          .join(" · ")
+      ),
       row("Listing", mode),
       row("Location", locationText),
       row("Yearly rent", readValue("price") ? naira(readValue("price")) : ""),
@@ -2099,15 +2153,23 @@ export function addProperty(ctx, done) {
       if (message) return showWizardError(message, $("#npArea", d.el));
       const { apiConfigured } = await import("./api-client.js");
       if (apiConfigured() && readValue("streetAddress").length < 3)
-        return showWizardError("Add the private street address, including the house number and street name.", form.elements.namedItem("streetAddress"));
+        return showWizardError(
+          "Add the private street address, including the house number and street name.",
+          form.elements.namedItem("streetAddress")
+        );
     }
     if (activeStep === 2) {
-      const invalid = Array.from(panels[2].querySelectorAll("input, select, textarea"))
-        .find((field) => !field.checkValidity());
-      if (invalid) return showWizardError(invalid.validationMessage || "Check this property detail.", invalid);
+      const invalid = Array.from(panels[2].querySelectorAll("input, select, textarea")).find(
+        (field) => !field.checkValidity()
+      );
+      if (invalid)
+        return showWizardError(invalid.validationMessage || "Check this property detail.", invalid);
     }
     if (activeStep === 3 && !(Number(readValue("price")) > 0))
-      return showWizardError("Enter a yearly rent greater than zero.", form.elements.namedItem("price"));
+      return showWizardError(
+        "Enter a yearly rent greater than zero.",
+        form.elements.namedItem("price")
+      );
     if (activeStep === 4) {
       const files = Array.from(photoInput.files || []);
       const videos = Array.from(videoInput.files || []);
@@ -2134,8 +2196,9 @@ export function addProperty(ctx, done) {
   showStep(0);
   photoInput.addEventListener("change", renderPhotoPreview);
   videoInput.addEventListener("change", renderVideoSummary);
-  [photoInput, videoInput].forEach((input) => input.addEventListener("change", refreshListingReview));
-
+  [photoInput, videoInput].forEach((input) =>
+    input.addEventListener("change", refreshListingReview)
+  );
 
   $("[data-ok]", d.el).onclick = async (e) => {
     const form = $("#np", d.el);

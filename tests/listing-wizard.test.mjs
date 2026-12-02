@@ -14,8 +14,8 @@ test("property creation is a six-stage guided listing flow", () => {
   for (const label of ["Basics", "Location", "Details", "Pricing", "Photos", "Review"]) {
     assert.ok(dash.includes(`label: "${label}"`), `missing ${label} stage`);
   }
-  assert.ok(dash.includes('data-np-tab='));
-  assert.ok(dash.includes('async () => {\n    nextButton.disabled = true;'));
+  assert.ok(dash.includes("data-np-tab="));
+  assert.ok(dash.includes("async () => {\n    nextButton.disabled = true;"));
   assert.ok(dash.includes("const validateWizardStep = async () =>"));
   assert.ok(dash.includes('const message = listingLocError(L, readValue("area"));'));
 });
@@ -48,7 +48,7 @@ test("owner listing media uses accessible drag-and-drop zones and keeps media va
 test("private document uploads use the guided accessible dropzone and keep the save path", () => {
   assert.ok(documents.includes('id="docDrop"'));
   assert.ok(documents.includes('drop.addEventListener("drop"'));
-  assert.ok(documents.includes('fileInput.onchange'));
+  assert.ok(documents.includes("fileInput.onchange"));
   assert.ok(documents.includes("shrinkImage(f, { max: 1600, bytes: 600000 })"));
   assert.ok(documents.includes("await st.addDocument(ctx.S.user, rec)"));
   assert.ok(flowCss.includes(".rf-upload-drop.is-dragging"));

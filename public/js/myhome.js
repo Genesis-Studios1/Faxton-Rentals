@@ -715,14 +715,18 @@ export async function myHomePage(ctx, tab = "") {
           e.preventDefault();
           choosePhoto();
         };
-        ["dragenter", "dragover"].forEach((type) => photoDrop.addEventListener(type, (e) => {
-          e.preventDefault();
-          photoDrop.classList.add("is-dragging");
-        }));
-        ["dragleave", "drop"].forEach((type) => photoDrop.addEventListener(type, (e) => {
-          e.preventDefault();
-          photoDrop.classList.remove("is-dragging");
-        }));
+        ["dragenter", "dragover"].forEach((type) =>
+          photoDrop.addEventListener(type, (e) => {
+            e.preventDefault();
+            photoDrop.classList.add("is-dragging");
+          })
+        );
+        ["dragleave", "drop"].forEach((type) =>
+          photoDrop.addEventListener(type, (e) => {
+            e.preventDefault();
+            photoDrop.classList.remove("is-dragging");
+          })
+        );
         photoInput.onchange = () => {
           const file = photoInput.files?.[0];
           photoInput.value = "";

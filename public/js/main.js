@@ -711,10 +711,7 @@ export async function render() {
   const setupPath = path === "/onboarding/setup";
   const introPath = /^\/onboarding\/[123]$/.test(path);
   const open =
-    path === "/login" ||
-    path === "/signup" ||
-    path === "/forgot" ||
-    path === "/download";
+    path === "/login" || path === "/signup" || path === "/forgot" || path === "/download";
   const pub = path === "/terms" || path === "/privacy" || path === "/license";
   if (!S.user && setupPath) return go("#/signup");
   if (!S.user && introPath) return go("#/login");

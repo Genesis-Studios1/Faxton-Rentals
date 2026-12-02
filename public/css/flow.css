@@ -5305,7 +5305,6 @@ dialog.modal:has(.dm) {
   inset: -9px -4px;
 }
 
-
 /* Consistent upload surfaces for private documents and maintenance evidence. */
 .rf-upload-drop {
   display: flex;
@@ -5317,7 +5316,10 @@ dialog.modal:has(.dm) {
   border: 1px dashed color-mix(in srgb, var(--brand) 48%, var(--border));
   border-radius: 15px;
   background: color-mix(in srgb, var(--brand) 4%, var(--card));
-  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
 }
 .rf-upload-drop.is-dragging,
 .rf-upload-drop:focus-visible {

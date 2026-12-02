@@ -436,16 +436,22 @@ async function addListingDialog(ctx, ls, list) {
       event.preventDefault();
       choose();
     });
-    ["dragenter", "dragover"].forEach((type) => zone.addEventListener(type, (event) => {
-      event.preventDefault();
-      zone.classList.add("is-dragging");
-    }));
-    ["dragleave", "drop"].forEach((type) => zone.addEventListener(type, (event) => {
-      event.preventDefault();
-      zone.classList.remove("is-dragging");
-    }));
+    ["dragenter", "dragover"].forEach((type) =>
+      zone.addEventListener(type, (event) => {
+        event.preventDefault();
+        zone.classList.add("is-dragging");
+      })
+    );
+    ["dragleave", "drop"].forEach((type) =>
+      zone.addEventListener(type, (event) => {
+        event.preventDefault();
+        zone.classList.remove("is-dragging");
+      })
+    );
     zone.addEventListener("drop", (event) => {
-      const dropped = Array.from(event.dataTransfer?.files || []).filter((file) => acceptedTypes.includes(file.type));
+      const dropped = Array.from(event.dataTransfer?.files || []).filter((file) =>
+        acceptedTypes.includes(file.type)
+      );
       if (!dropped.length) return toast("That file type isn’t supported here.", { tone: "bad" });
       if (typeof DataTransfer !== "function")
         return toast("Use the Choose button to select those files in this browser.");
