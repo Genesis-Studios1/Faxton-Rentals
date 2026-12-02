@@ -583,13 +583,11 @@ async function main() {
     url: SITE + "/properties",
     mainEntity: {
       "@type": "ItemList",
-      itemListElement: ls
-        .slice(0, 100)
-        .map((l, i) => ({
-          "@type": "ListItem",
-          position: i + 1,
-          url: SITE + "/properties/" + urlSlug(l),
-        })),
+      itemListElement: ls.slice(0, 100).map((l, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: SITE + "/properties/" + urlSlug(l),
+      })),
     },
   };
   await writeFile(

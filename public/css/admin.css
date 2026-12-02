@@ -6862,10 +6862,9 @@ select.ax-input {
   font-size: 11px;
 }
 .ax-wl-toolbar {
-  grid-template-columns: minmax(200px, 1.5fr) minmax(125px, 0.7fr) minmax(125px, 0.7fr) minmax(
-      125px,
-      0.7fr
-    ) auto;
+  grid-template-columns:
+    minmax(200px, 1.5fr) minmax(125px, 0.7fr) minmax(125px, 0.7fr) minmax(125px, 0.7fr)
+    auto;
 }
 .ax-wl-source-tag {
   display: inline-flex;

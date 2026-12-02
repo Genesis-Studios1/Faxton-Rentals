@@ -2319,14 +2319,12 @@ export function queue(ctx) {
       });
       const items = () =>
         [
-          ...vw
-            .filter(sosOpen)
-            .map((v) => ({
-              type: "sos",
-              id: v.id,
-              t: AX.ms(v.sos.at) || AX.ms(v.createdAt),
-              row: v,
-            })),
+          ...vw.filter(sosOpen).map((v) => ({
+            type: "sos",
+            id: v.id,
+            t: AX.ms(v.sos.at) || AX.ms(v.createdAt),
+            row: v,
+          })),
           ...ls
             .filter(isPendingL)
             .map((l) => ({ type: "listing", id: l.id, t: AX.ms(l.createdAt), row: l })),
