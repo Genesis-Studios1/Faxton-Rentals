@@ -9,7 +9,6 @@ const maintenance = await readFile(new URL("../public/js/myhome.js", import.meta
 const admin = await readFile(new URL("../public/js/admin2.js", import.meta.url), "utf8");
 const flowCss = await readFile(new URL("../public/css/flow.css", import.meta.url), "utf8");
 const adminCss = await readFile(new URL("../public/css/admin.css", import.meta.url), "utf8");
-const adminCss = await readFile(new URL("../public/css/admin.css", import.meta.url), "utf8");
 
 test("property creation is a six-stage guided listing flow", () => {
   for (const label of ["Basics", "Location", "Details", "Pricing", "Photos", "Review"]) {
