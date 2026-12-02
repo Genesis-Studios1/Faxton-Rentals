@@ -960,7 +960,19 @@ async function ensureProfile(u, extra = {}) {
     const ref = doc(db, "users", u.uid);
     const result = await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
-      if (snap.exists()) return { profile: snap.data(), created: false };
+      if (snap.exists()) {
+        const profile = snap.data();
+        const legacyDob = profile.dateOfBirth || profile.tenantInfo?.dob || profile.homeownerInfo?.dob || profile.agentInfo?.dob;
+        if (!profile.dateOfBirthAt && isAtLeast18(legacyDob)) {
+          tx.update(ref, {
+            dateOfBirth: legacyDob,
+            dateOfBirthAt: new Date(legacyDob + "T00:00:00.000Z"),
+          });
+          profile.dateOfBirth = legacyDob;
+          profile.dateOfBirthAt = new Date(legacyDob + "T00:00:00.000Z");
+        }
+        return { profile, created: false };
+      }
       if (!isAtLeast18(intent.dateOfBirth)) {
         throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
       }
@@ -969,6 +981,7 @@ async function ensureProfile(u, extra = {}) {
         name: u.displayName || intent.name || "",
         email: u.email,
         dateOfBirth: intent.dateOfBirth,
+        dateOfBirthAt: new Date(intent.dateOfBirth + "T00:00:00.000Z"),
         saved: [],
         createdAt: serverTimestamp(),
         onboarding: { completed: false },
