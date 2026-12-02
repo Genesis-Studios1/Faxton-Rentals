@@ -29,18 +29,24 @@ test("the three promotional intro screens and route are removed", () => {
 });
 
 test("required account personalization remains available for new profiles", () => {
-  assert.ok(main.includes('S.profile?.onboarding?.completed === false'));
+  assert.ok(main.includes("S.profile?.onboarding?.completed === false"));
   assert.ok(main.includes('return go("#/onboarding/setup")'));
   assert.ok(views.includes('if (path === "/onboarding/setup") return AV.setupPage(ctx);'));
   assert.ok(authViews.includes("export function setupPage(ctx)"));
 });
 
-test("the Firebase Hosting app domain opens the app directly without replacing the marketing domain", () => {
-  assert.ok(redirect.includes('host === "faxton-rentals.web.app"'));
-  assert.ok(redirect.includes('host === "faxton-rentals.firebaseapp.com"'));
+test("production and staging Firebase Hosting roots open the app without replacing the marketing domain", () => {
+  for (const host of [
+    "faxton-rentals.web.app",
+    "faxton-rentals.firebaseapp.com",
+    "faxton-rentals-staging.web.app",
+    "faxton-rentals-staging.firebaseapp.com",
+  ]) {
+    assert.ok(redirect.includes(`"${host}"`), `${host} must redirect to the app`);
+  }
   assert.ok(redirect.includes('window.location.pathname === "/"'));
   assert.ok(redirect.includes('new URL("/app/", window.location.origin)'));
-  assert.ok(!redirect.includes('host === "faxtonrentals.com"'));
+  assert.ok(!redirect.includes('"faxtonrentals.com"'));
   assert.ok(!redirect.includes("display-mode") && !redirect.includes("navigator.standalone"), "standalone marketing roots must not be redirected");
   assert.ok(sw.includes('"legacy-redirect"'));
   assert.ok(!sw.includes("splash-assets.js"));
