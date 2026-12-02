@@ -80,3 +80,9 @@ test("mobile homepage uses a smaller responsive hero asset", () => {
   assert.ok(home.includes('<source media="(max-width: 700px)" srcset="img/hero.webp">'));
   assert.ok(home.includes('src="img/hero-hd.webp"'));
 });
+
+test("background push opens the message, offer or notification screen from the payload", () => {
+  const worker = source("../public/push/firebase-messaging-sw.js");
+  assert.ok(worker.includes('payload.data?.url || "/app/#/notifications"'));
+  assert.ok(worker.includes('event.notification.data?.url || "/app/"'));
+});
