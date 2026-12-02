@@ -2793,7 +2793,7 @@ function agencyPortfolio(ctx, { ls, apps, views, offers, maint }) {
   const ranked = [...ls].sort((a, b) => countFor(b.id) - countFor(a.id)).slice(0, 8);
   const rows = ranked.map(
     (l) =>
-      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Listing"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Enquiries" class="al-right num">${countFor(l.id)}</td><td data-label="Status">${listingStatusChip(l, !isActive(l))}</td><td data-role="actions" class="al-right">${listingControls(l, ctx.S.user?.uid)}${btn("Manage", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) })}</td></tr>`
+      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Listing"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Enquiries" class="al-right num">${countFor(l.id)}</td><td data-label="Status">${listingStatusChip(l, !isActive(l))}</td><td data-role="actions" class="al-right">${listingControls(l, ctx.S.user?.uid)}${isActive(l) && l.available !== false ? btn("Manage", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}</td></tr>`
   );
   const recent = [...apps].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 5);
   const portfolioTable = miniTable(
