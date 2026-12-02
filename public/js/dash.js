@@ -2704,13 +2704,24 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
     L = bs.length - 1;
   const live = ls.filter(isActive),
     pend = ls.filter(isPendingL),
-    tenants = apps.filter(approved),
+    tenants = apps.filter((application) =>
+      application.rentalState === "rented" ||
+      (!application.rentalState && /^(active|executed)$/i.test(application.status || ""))
+    ),
     occupied = new Set([
-      ...tenants.map((a) => a.listingId),
-      ...ls.filter((l) => l.available === false).map((l) => l.id),
+      ...apps
+        .filter((application) => ["reserved", "rented"].includes(application.rentalState))
+        .map((application) => application.listingId),
+      ...ls
+        .filter((listing) => ["reserved", "rented"].includes(listing.rentalState) ||
+          (!listing.rentalState && listing.available === false))
+        .map((listing) => listing.id),
     ]);
   const occ = ls.length ? Math.round((occupied.size / ls.length) * 100) : 0,
-    roll = ls.filter((l) => occupied.has(l.id)).reduce((s, l) => s + (+l.price || 0), 0),
+    roll = tenants.reduce(
+      (sum, application) => sum + (Number(application.agreedRentAmount) || rentOf(application)),
+      0
+    ),
     enq = [...apps, ...views],
     perL = (id) => enq.filter((x) => x.listingId === id).length;
   const bm = buckets("90"),
