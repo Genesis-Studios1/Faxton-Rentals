@@ -3,16 +3,45 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const main = await readFile(new URL("../public/js/main.js", import.meta.url), "utf8");
+const authViews = await readFile(new URL("../public/js/authviews.js", import.meta.url), "utf8");
+const views = await readFile(new URL("../public/js/views.js", import.meta.url), "utf8");
+const redirect = await readFile(new URL("../public/js/legacy-redirect.js", import.meta.url), "utf8");
+const publicHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 
-test("the app entry skips the three promotional intro screens", () => {
-  assert.ok(main.includes("const introPath = /^\\/onboarding\\/[123]$/.test(path);"));
-  assert.ok(main.includes('if (!S.user && introPath) return go("#/login");'));
+test("the app root sends guests to sign-in and signed-in staff to their dashboard", () => {
   assert.ok(main.includes('path === "/" ? "#/login"'));
-  assert.ok(main.includes('if (S.user && introPath) return go("#" + (roleHome() || "/"));'));
-  assert.ok(!main.includes('path === "/" ? "#/onboarding/1"'));
+  assert.ok(main.includes("if (S.user && path === \"/\" && roleHome())"));
 });
 
-test("required onboarding setup for newly registered accounts is preserved", () => {
+test("the three promotional intro screens and route are removed", () => {
+  assert.ok(!authViews.includes("export function onboarding("));
+  assert.ok(!authViews.includes("const OB = ["));
+  assert.ok(!views.includes("AV.onboarding"));
+  assert.ok(!main.includes("#/onboarding/1"));
+});
+
+test("required account personalization remains available for new profiles", () => {
   assert.ok(main.includes('S.profile?.onboarding?.completed === false'));
   assert.ok(main.includes('return go("#/onboarding/setup")'));
+  assert.ok(views.includes('if (path === "/onboarding/setup") return AV.setupPage(ctx);'));
+  assert.ok(authViews.includes("export function setupPage(ctx)"));
+});
+
+test("the Firebase Hosting app domain opens the app directly without replacing the marketing domain", () => {
+  assert.ok(redirect.includes('host === "faxton-rentals.web.app"'));
+  assert.ok(redirect.includes('host === "faxton-rentals.firebaseapp.com"'));
+  assert.ok(redirect.includes('window.location.pathname === "/"'));
+  assert.ok(redirect.includes('new URL("/app/", window.location.origin)'));
+  assert.ok(!redirect.includes('host === "faxtonrentals.com"'));
+  const scriptAt = publicHtml.indexOf('<script src="/js/legacy-redirect.js"></script>');
+  const cssAt = publicHtml.indexOf('<link rel="stylesheet"');
+  assert.ok(scriptAt >= 0 && cssAt >= 0 && scriptAt < cssAt, "redirect must run before marketing styles load");
+});
+
+test("app readiness and the account lock no longer depend on a splash screen", async () => {
+  const lock = await readFile(new URL("../public/js/applock.js", import.meta.url), "utf8");
+  assert.ok(main.includes('document.dispatchEvent(new Event("app-ready"))'));
+  assert.ok(main.includes('document.addEventListener("app-ready", run, { once: true })'));
+  assert.ok(!main.includes("splash-done"));
+  assert.ok(!lock.includes("splash-done"));
 });
