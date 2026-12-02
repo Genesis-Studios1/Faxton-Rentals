@@ -143,22 +143,27 @@ export const loadDemoSeed = async () => (await import("./data.js")).SEED;
 // Returns the live, active listings. When there are none (or Firestore cannot be reached) the answer is an empty list,
 // never sample homes. A failed load is flagged with `.failed` so a screen can offer a "Try again" button.
 async function attachBackendMedia(listings) {
+  const batches = [];
   for (let offset = 0; offset < listings.length; offset += 20) {
-    const batch = listings.slice(offset, offset + 20);
-    try {
-      const groups = await listBackendPropertyMedia(batch.map((listing) => listing.id));
-      const byId = new Map(groups.map((group) => [group.propertyId, group]));
-      for (const listing of batch) {
-        const media = byId.get(listing.id);
-        if (!media) continue;
-        listing.images = media.images;
-        listing.videos = media.videos;
-        listing.thumb = media.images[0] || "";
-      }
-    } catch {
-      // A media outage must not hide otherwise available property details.
-    }
+    batches.push(listings.slice(offset, offset + 20));
   }
+  await Promise.all(
+    batches.map(async (batch) => {
+      try {
+        const groups = await listBackendPropertyMedia(batch.map((listing) => listing.id));
+        const byId = new Map(groups.map((group) => [group.propertyId, group]));
+        for (const listing of batch) {
+          const media = byId.get(listing.id);
+          if (!media) continue;
+          listing.images = media.images;
+          listing.videos = media.videos;
+          listing.thumb = media.images[0] || "";
+        }
+      } catch {
+        // A media outage must not hide otherwise available property details.
+      }
+    })
+  );
   return listings;
 }
 
