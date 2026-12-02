@@ -7,17 +7,22 @@ const authViews = await readFile(new URL("../public/js/authviews.js", import.met
 const views = await readFile(new URL("../public/js/views.js", import.meta.url), "utf8");
 const redirect = await readFile(new URL("../public/js/legacy-redirect.js", import.meta.url), "utf8");
 const publicHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const appHtml = await readFile(new URL("../public/app/index.html", import.meta.url), "utf8");
+const authCss = await readFile(new URL("../public/css/auth.css", import.meta.url), "utf8");
 
 test("the app root sends guests to sign-in and signed-in staff to their dashboard", () => {
   assert.ok(main.includes('path === "/" ? "#/login"'));
-  assert.ok(main.includes("if (S.user && path === \"/\" && roleHome())"));
+  assert.ok(main.includes('if (S.user && path === "/" && roleHome())'));
 });
 
 test("the three promotional intro screens and route are removed", () => {
   assert.ok(!authViews.includes("export function onboarding("));
   assert.ok(!authViews.includes("const OB = ["));
+  assert.ok(!authViews.includes("ob2-"));
   assert.ok(!views.includes("AV.onboarding"));
   assert.ok(!main.includes("#/onboarding/1"));
+  assert.ok(!authCss.includes(".ob2"));
+  assert.ok(!appHtml.includes('id="splash"'));
 });
 
 test("required account personalization remains available for new profiles", () => {
