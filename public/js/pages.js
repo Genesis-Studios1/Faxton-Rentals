@@ -965,32 +965,44 @@ async function tenancy(ctx) {
 
   if (apiConfigured()) {
     const rawAgreements = await st.myTenancyAgreements();
-    const agreement = rawAgreements.map(toTenancyAgreementViewModel).find((item) => item?.status === "executed") || null;
-    const act = agreement ? apps.find((item) => item.id === agreement.applicationId) || null : null;
+    const agreement = rawAgreements
+      .map(toTenancyAgreementViewModel)
+      .find((item) => item?.status === "executed") || null;
+    // An approved application is already a real rental record, even before both parties execute the agreement.
+    const approvedApplication = apps.find((item) => item.status === "Approved") || null;
+    const act = agreement
+      ? apps.find((item) => item.id === agreement.applicationId) || approvedApplication
+      : approvedApplication;
     const liveListing = act ? listings.find((item) => item.id === act.listingId) : null;
     const image = act?.image || "";
-    const l = agreement ? liveListing || act?.l || {
-      id: act?.listingId || "",
-      title: agreement.propertyTitle || act?.title || "Rental property",
-      area: act?.area || act?.l?.area || "",
-      city: act?.l?.city || "",
-      images: image ? [image] : act?.l?.images || [],
-      thumb: image || act?.l?.thumb || "",
-      price: agreement.rentAmount,
-      service: 0,
-      deposit: agreement.depositAmount,
-      agent: { id: agreement.landlordUserId || "", name: agreement.landlordName || "Your landlord" }
-    } : null;
+    const l = act
+      ? liveListing || act.l || {
+          id: act.listingId || "",
+          title: agreement?.propertyTitle || act.title || "Rental property",
+          area: act.area || "",
+          city: act.city || "",
+          images: image ? [image] : [],
+          thumb: image,
+          price: agreement?.rentAmount ?? act.agreedRentAmount ?? act.rent ?? 0,
+          service: 0,
+          deposit: agreement?.depositAmount ?? 0,
+          agent: {
+            id: agreement?.landlordUserId || act.ownerUid || "",
+            name: agreement?.landlordName || "Your landlord",
+          },
+        }
+      : null;
     const moveIn = agreement?.moveInDate || act?.moveIn || "";
     let start = moveIn ? new Date(`${String(moveIn).slice(0, 10)}T00:00:00`) : null;
     if (start && Number.isNaN(start.getTime())) start = null;
     const end = start ? new Date(start) : null;
     if (end) {
-      end.setMonth(end.getMonth() + (agreement.leaseMonths || 12));
+      end.setMonth(end.getMonth() + (agreement?.leaseMonths || act?.leaseMonths || 12));
       end.setDate(end.getDate() - 1);
     }
     const tenant = agreement ? { agreement, start, end, rent: agreement.rentAmount } : null;
-    return { apps, listings, act, l, tenant };
+    const rentalStatus = agreement ? "active" : act ? "agreement_pending" : null;
+    return { apps, listings, act, l, tenant, rentalStatus };
   }
 
   const act = apps.find((a) => ACTIVE(a.status)) || null;
