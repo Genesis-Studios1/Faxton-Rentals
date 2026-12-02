@@ -38,3 +38,11 @@ test("Firestore demo listings cannot be seeded into a backend-powered app", () =
   assert.match(source, /if \(apiConfigured\(\)\) \{/);
   assert.match(source, /Demo listings are Firestore-only/);
 });
+
+test("Long-term listings default to annual pricing and cards render the actual billing period", () => {
+  const mapper = read("../public/js/api-property-mapper.js");
+  const cards = read("../public/js/cards.js");
+  assert.match(mapper, /property\\.listingMode === "shortlet" \\? "nightly" : "yearly"/);
+  assert.match(cards, /pricePeriodLabel/);
+  assert.match(cards, /pricePeriodLabel\\(l\\)/);
+});
