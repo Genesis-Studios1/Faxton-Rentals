@@ -2,7 +2,7 @@
 // The overview, payments, support inbox, suggestions, reports, call setup and the staff portals live in dash.js.
 import * as CALLS from "./calls.js";
 import { db } from "./firebase.js";
-import { collection, doc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { friendlyErr } from "./ui.js";
 import * as st from "./store.js";
 import * as VS from "./viewsafe.js";
@@ -399,7 +399,58 @@ export function verifications(ctx) {
 const APP_STATUS = ["Under review", "Awaiting documents", "Approved", "Rejected"];
 const appMonth = (a) => String(a.moveIn || "").slice(0, 7);
 const monthLabel = (m) => (m ? new Date(m + "-01T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "");
-async function setApp(a, status, api) { try { await write("applications", a, { status }, { msg: `Marked ${status.toLowerCase()}.`, after: api.refresh }); } catch (e) { bad(e); } }
+async function ensureApprovedTenancy(a) {
+  if (!a?.id || !a.uid || !a.listingId || !["Approved", "Active"].includes(a.status)) {
+    throw new Error("A tenancy can only be created from an approved application.");
+  }
+  const ref = doc(db, "tenancies", a.id);
+  const existing = await getDoc(ref);
+  if (existing.exists()) return existing.data();
+
+  const snapshot = a.listingSnapshot || {};
+  const moveIn = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(a.moveIn || ""))
+    ? String(a.moveIn) : new Date().toISOString().slice(0, 10);
+  const start = new Date(`${moveIn}T00:00:00`);
+  const end = new Date(start);
+  end.setFullYear(end.getFullYear() + 1);
+  end.setDate(end.getDate() - 1);
+
+  await setDoc(ref, {
+    uid: a.uid, name: a.name || "Tenant", ownerUid: a.ownerUid ?? null,
+    listingId: a.listingId, title: snapshot.title || a.title || "Rental property",
+    area: snapshot.area || a.area || "", image: snapshot.image || a.image || "",
+    rent: Number(a.rent ?? snapshot.price ?? 0) || 0,
+    service: Number(snapshot.service ?? a.service ?? 0) || 0,
+    deposit: Number(snapshot.deposit ?? a.deposit ?? 0) || 0,
+    startDate: moveIn, endDate: end.toISOString().slice(0, 10),
+    createdAt: serverTimestamp()
+  });
+}
+
+async function setApp(a, status, api) {
+  try {
+    if (status === a.status) {
+      if (status === "Approved") {
+        await ensureApprovedTenancy(a);
+        api.refresh();
+        toast("Tenant record synced.");
+      }
+      return;
+    }
+    await write("applications", a, { status }, {
+      msg: `Marked ${status.toLowerCase()}.`, after: api.refresh, undo: status !== "Approved"
+    });
+    if (status === "Approved") {
+      try {
+        await ensureApprovedTenancy(a);
+        api.refresh();
+        toast("Tenant record created in Tenants.");
+      } catch (error) {
+        bad(new Error(`Application approved, but the tenant record could not be created: ${fe(error)}`));
+      }
+    }
+  } catch (e) { bad(e); }
+}
 function appDrawer(ctx, a, api) {
   const idx = APP_STATUS.indexOf(a.status), steps = ["Submitted", "Under review", "Awaiting documents", "Decision"], cur = a.status === "Under review" ? 1 : a.status === "Awaiting documents" ? 2 : 3;
   const body = `<div class="ax-id" style="margin-bottom:14px">${avatar(a.name, a.uid, 44)}<div><b style="font-size:15px">${esc(a.name || "Applicant")}</b><small>${esc(a.email || "")}</small></div></div>
@@ -409,7 +460,7 @@ function appDrawer(ctx, a, api) {
     ${section("Activity", timeline([{ title: "Application submitted", meta: fmt.dateTime(a.createdAt) }, { title: `Now: ${a.status}`, meta: "Current status", tone: a.status === "Rejected" ? "bad" : "" }]))}</div>`;
   const footer = `${btn("Approve", { v: "primary", ic: "check", attrs: "data-st=Approved" })}${btn("Request documents", { attrs: "data-st=Awaiting\\ documents" })}${btn("Reject", { v: "danger", attrs: "data-st=Rejected" })}`;
   return { title: a.name || "Application", sub: chipFor("application", a.status), body, footer,
-    mount(el, b, f) { $$("[data-st]", f).forEach((x) => (x.onclick = async () => { const s = x.dataset.st.replace("\\ ", " "); if (s === a.status) return toast("Already " + s.toLowerCase() + "."); if (s === "Rejected" && !(await confirm({ title: `Reject ${a.name || "this application"}?`, body: "The renter will see the application as rejected.", confirmLabel: "Reject", tone: "danger" }))) return; setApp(a, s, api); })); } };
+    mount(el, b, f) { $$("[data-st]", f).forEach((x) => (x.onclick = async () => { const s = x.dataset.st.replace("\\ ", " "); if (s === a.status && s !== "Approved") return toast("Already " + s.toLowerCase() + "."); if (s === "Rejected" && !(await confirm({ title: `Reject ${a.name || "this application"}?`, body: "The renter will see the application as rejected.", confirmLabel: "Reject", tone: "danger" }))) return; setApp(a, s, api); })); } };
 }
 export function applications(ctx) {
   return pageView(ctx, { title: "Applications", eyebrow: "Activity", sub: "Every rental application, from first look to decision.", cols: ["applications"], what: "applications",
@@ -428,7 +479,10 @@ export function applications(ctx) {
             { k: "status", label: "Status", role: "status", cell: (a) => `<button type="button" class="ax-chipbtn" data-cell="status" aria-haspopup="menu" aria-label="Change status, now ${esc(stOf(a))}">${chipFor("application", stOf(a))}${I("chevD", 14)}</button>` },
             { k: "created", label: "Submitted", pri: 2, sort: (a) => AX.ms(a.createdAt), cell: (a) => fmt.rel(a.createdAt) },
           ],
-          onCell: (k, a, b, api) => menu(b, APP_STATUS.map((s) => ({ label: s, checked: s === stOf(a), act: () => s !== stOf(a) && setApp(a, s, api) })), { label: "Application status", align: "left" }),
+          onCell: (k, a, b, api) => menu(b, [
+            ...APP_STATUS.map((s) => ({ label: s, checked: s === stOf(a), act: () => s !== stOf(a) && setApp(a, s, api) })),
+            ...(stOf(a) === "Approved" ? [{ label: "Sync tenant record", icon: "refresh", act: () => setApp(a, "Approved", api) }] : [])
+          ], { label: "Application status", align: "left" }),
           bulk: [{ label: "Set status", icon: "refresh", run: (rs, c) => menu($("[data-bulk=0]"), APP_STATUS.map((s) => ({ label: s, act: async () => { const prev = new Map(rs.map((a) => [a.id, a.status])); const r = await bulkRun(rs.map((a) => a.id), async (id) => { const a = rs.find((x) => x.id === id); await st.patch("applications", id, { status: s }); a.status = s; }, { label: "Updating" }); changed(); c.clear(); toast(r.bad ? `${r.ok.length} updated, ${r.bad} failed.` : `${r.ok.length} marked ${s.toLowerCase()}.`, { tone: r.bad ? "bad" : "", action: "Undo", onAction: async () => { await Promise.allSettled(r.ok.map(async (id) => { const a = rs.find((x) => x.id === id); await st.patch("applications", id, { status: prev.get(id) }); a.status = prev.get(id); })); changed(); c.list.repaint(); } }); } })), { label: "Set status" }) },
             { label: "Export CSV", icon: "download", free: true, run: (rs) => csv("faxton-applications-selected", ["Applicant", "Email", "Property", "Move-in", "Status", "Amount"], rs.map((a) => [a.name, a.email, a.title, a.moveIn, a.status, a.amount])) }],
           csv: { name: "faxton-applications", head: ["Applicant", "Email", "Property", "Area", "Move-in", "Status", "Amount", "Submitted"], row: (a) => [a.name, a.email, a.title, a.area, a.moveIn, a.status, a.amount, fmt.date(a.createdAt)] },
