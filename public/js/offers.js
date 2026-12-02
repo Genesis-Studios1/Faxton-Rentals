@@ -389,6 +389,8 @@ function card(o, me, isAdmin) {
     acts.push(
       `<a class="btn primary" href="#/applications">View application ${icon("arrow", 18)}</a>`
     );
+  if (iOwner && o._backend && o.status === "Accepted" && o.applicationId)
+    acts.push('<button class="btn primary" type="button" data-a="agreement">Prepare tenancy agreement</button>');
   else if (iRenter && o.status === "Accepted")
     acts.push(
       `<a class="btn primary" href="#/apply/${esc(o.listingId)}?offer=${esc(o.id)}">Apply at ${naira(o.amount)} ${icon("arrow", 18)}</a>`
@@ -572,6 +574,22 @@ async function backendOffersPage(ctx, rentalsNav) {
               if (!offer || button.disabled) return;
               const action = button.dataset.a,
                 side = offer.uid === me ? "renter" : "owner";
+              if (action === "agreement") {
+                if (!offer.applicationId || !isAdmin && !manager) {
+                  toast("The accepted application is not available to this account.");
+                  return;
+                }
+                button.disabled = true;
+                try {
+                  await st.createTenancyAgreement(offer.applicationId);
+                  toast("Draft tenancy agreement prepared. Review it before sending for signatures.");
+                  ctx.go("#/agreements");
+                } catch (error) {
+                  toast(friendlyErr(error));
+                  button.disabled = false;
+                }
+                return;
+              }
               if (action === "counter") return counterDialog(offer, ctx, side, refresh);
               if (action === "decline" || action === "withdraw") {
                 const m = modal(
