@@ -120,7 +120,6 @@ const statusPill = (s) =>
 export async function route(ctx) {
   const { path } = ctx;
   let m;
-  if ((m = path.match(/^\/onboarding\/([123])$/))) return AV.onboarding(ctx, +m[1]);
   if (path === "/onboarding/setup") return AV.setupPage(ctx);
   if (path === "/login") return AV.authPage(ctx, "login");
   if (path === "/signup") return AV.authPage(ctx, "signup");
