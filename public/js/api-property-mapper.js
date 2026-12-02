@@ -36,7 +36,9 @@ export function toListingViewModel(property) {
     status: property.status === "published" ? "active" : property.status,
     price: asNumber(property.priceAmount),
     currency: String(property.currency || "NGN"),
-    pricePeriod: property.pricePeriod || "monthly",
+    pricePeriod:
+      property.pricePeriod ||
+      (property.listingMode === "shortlet" ? "nightly" : "yearly"),
     beds: property.bedrooms ?? 0,
     baths: property.bathrooms ?? 0,
     address: property.addressLine || "",
