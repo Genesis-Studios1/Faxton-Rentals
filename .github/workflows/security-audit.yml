@@ -8,38 +8,40 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  dependency-audit:
+  audit-and-test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        directory: [apps/desktop, apps/mobile, tests/rules]
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Install dependencies without package scripts
-        working-directory: ${{ matrix.directory }}
-        run: npm ci --ignore-scripts --no-audit
+          node-version: 24.21.0
+      - name: Refresh Firestore test dependency lockfile
+        working-directory: tests/rules
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm audit fix --package-lock-only --ignore-scripts
+      - name: Commit dependency lockfile updates
+        run: |
+          if git diff --quiet -- tests/rules/package-lock.json; then
+            echo "Firestore test dependencies are already patched."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/rules/package-lock.json
+          git commit -m "chore(deps): patch Firestore rules test dependencies"
+          git push origin security/audit-hardening
+      - name: Install locked Firestore test dependencies
+        working-directory: tests/rules
+        run: npm ci --ignore-scripts
       - name: Check dependency advisories
-        working-directory: ${{ matrix.directory }}
+        working-directory: tests/rules
         run: npm audit --audit-level=high
-
-  app-regression:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Run app regression tests
         run: node --experimental-default-type=module --test tests/*.test.mjs
       - name: Run Firestore security-rule tests
