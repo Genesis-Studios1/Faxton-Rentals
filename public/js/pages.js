@@ -1019,7 +1019,7 @@ async function tenancy(ctx) {
     deposit: Number(act.deposit || 0),
     agent: act.agent || { name: "Your landlord" }
   } : null;
-  return { apps, listings, act, l, tenant: null };
+  return { apps, listings, act, l, tenant: null, rentalStatus: act ? "active" : null };
 }
 
 // ============================ payments ============================
