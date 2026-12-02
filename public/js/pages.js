@@ -1309,10 +1309,10 @@ export async function rentalPage(ctx) {
       <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>${rentLabel}</small><b>${naira(rentAmount)}${rentSuffix}</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
       : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: emptyRentalHint, action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
   const a0 = l?.agent || null;
-  const checklist = tenant
+  const checklist = tenant || (!apiConfigured() && act)
     ? [
         ["Application approved", true],
-        ["Tenancy agreement signed", true],
+        [tenant ? "Tenancy agreement signed" : "Tenancy agreement added", tenant ? true : docs.some((d) => d.type === "Agreement")],
         ["First payment confirmed", paid > 0],
         ["Moved in", false],
         ["Renewal reminder set", false],
