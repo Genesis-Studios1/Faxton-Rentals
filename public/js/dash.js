@@ -193,8 +193,12 @@ export function overview(ctx) {
         apiConfigured()
           ? ["listings", () => listBackendAdminProperties({ limit: 50, offset: 0 })]
           : "listings",
-        "applications",
-        "viewings",
+        apiConfigured()
+          ? ["applications", () => st.ownerApplications(ctx.S.user)]
+          : "applications",
+        apiConfigured()
+          ? ["viewings", () => st.myManagedViewings(ctx.S.user)]
+          : "viewings",
         "users",
         "tickets",
       ],
