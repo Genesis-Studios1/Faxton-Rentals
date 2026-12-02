@@ -5304,3 +5304,154 @@ dialog.modal:has(.dm) {
   position: absolute;
   inset: -9px -4px;
 }
+
+
+/* Consistent upload surfaces for private documents and maintenance evidence. */
+.rf-upload-drop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin: 12px 0 16px;
+  padding: 16px;
+  border: 1px dashed color-mix(in srgb, var(--brand) 48%, var(--border));
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--brand) 4%, var(--card));
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.rf-upload-drop.is-dragging,
+.rf-upload-drop:focus-visible {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, var(--card));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 15%, transparent);
+  outline: 0;
+}
+.rf-upload-drop-ic {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--rf-tile);
+  color: var(--soft-t);
+}
+.rf-upload-drop-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.rf-upload-drop-copy b {
+  color: var(--head);
+  font-size: 13.5px;
+}
+.rf-upload-drop-copy small,
+.rf-upload-drop-copy > span {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.rf-upload-drop-copy > span {
+  color: var(--soft-t);
+  font-weight: 600;
+}
+.rf-upload-drop > .btn {
+  flex: none;
+}
+.rf-upload-drop--compact {
+  margin: 0;
+  padding: 11px;
+  gap: 9px;
+  border-radius: 12px;
+}
+.rf-upload-drop--compact .rf-upload-drop-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.rf-upload-drop--compact .rf-upload-drop-copy b {
+  font-size: 12px;
+}
+.rf-upload-drop--compact .rf-upload-drop-copy small,
+.rf-upload-drop--compact .rf-upload-drop-copy > span {
+  font-size: 10.5px;
+}
+.rf-upload-drop--compact > .btn {
+  padding-inline: 9px;
+  min-height: 34px;
+}
+.rf-upload-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: -3px 0 14px;
+}
+.rf-upload-preview[hidden] {
+  display: none !important;
+}
+.rf-upload-preview figure {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 38px 7px 7px;
+  border: 1px solid var(--rf-line);
+  border-radius: 11px;
+  background: var(--card);
+}
+.rf-upload-preview img {
+  display: block;
+  width: 58px;
+  height: 52px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.rf-upload-preview figcaption {
+  max-width: 240px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.rf-upload-remove {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  place-items: center;
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.rf-upload-remove:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+@media (max-width: 600px) {
+  .rf-upload-drop:not(.rf-upload-drop--compact) {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 13px;
+  }
+  .rf-upload-drop:not(.rf-upload-drop--compact) > .btn {
+    margin-left: 54px;
+  }
+  .rf-upload-drop--compact {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .rf-upload-drop--compact > .btn {
+    margin-left: 45px;
+  }
+}
