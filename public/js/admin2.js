@@ -11,6 +11,7 @@ import {
 import { friendlyErr } from "./ui.js";
 import * as st from "./store.js";
 import { apiConfigured } from "./api-client.js";
+import { listBackendAdminProperties } from "./api-admin.js";
 import {
   createApplicationOfferDialog,
   loadApplicationDocuments,
@@ -2342,7 +2343,9 @@ export function queue(ctx) {
     eyebrow: "Overview",
     sub: "Everything waiting on a person. Safety alerts always come first.",
     cols: [
-      "listings",
+      apiConfigured()
+        ? ["listings", () => listBackendAdminProperties({ limit: 50, offset: 0 })]
+        : "listings",
       "users",
       [
         "viewings",
@@ -2413,8 +2416,10 @@ export function queue(ctx) {
           title = r.title;
           sub = `${where(r)} · ${r.agent?.name || "Faxton"} · ${naira(r.price)}/yr`;
           acts =
-            btn("Approve", { v: "primary", size: "sm", ic: "check", attrs: "data-q=approve" }) +
-            btn("Review", { size: "sm", attrs: "data-q=review" });
+            r.source === "backend"
+              ? btn("Open listings", { size: "sm", v: "primary", href: "#/admin/listings" })
+              : btn("Approve", { v: "primary", size: "sm", ic: "check", attrs: "data-q=approve" }) +
+                btn("Review", { size: "sm", attrs: "data-q=review" });
         } else if (it.type === "verif") {
           title =
             r.verification.kind === "agency" ? r.agency?.business || r.name : r.name || r.email;
