@@ -373,14 +373,14 @@ async function addListingDialog(ctx, ls, list) {
     <div class="ax-field full nl-section nl-media-section">
       <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted nl-media-help">Add clear photos of the rooms and exterior. You can upload up to 30 photos (10 MB each) and one MP4 or WebM video longer than 1 minute 30 seconds.</small>
       <div class="nl-upload-grid">
-        <section class="nl-upload-zone">
+        <section class="nl-upload-zone" role="group" tabindex="0">
           <b>Property photos</b><small class="ax-muted">JPG, PNG or WebP · Up to 30 photos</small>
           <input type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
           <button type="button" class="ax-btn" id="nlChoosePhotos">${I("img", 16)}<span>Choose photos</span></button>
           <span class="ax-muted" id="nlPhotoNames" aria-live="polite">No photos selected</span>
           <div id="nlPhotoPreview" class="nl-photo-preview"></div>
         </section>
-        <section class="nl-upload-zone">
+        <section class="nl-upload-zone" role="group" tabindex="0">
           <b>Property video</b><small class="ax-muted">MP4 or WebM · Up to 250 MB</small>
           <input type="file" id="nlVideoFile" accept="video/mp4,video/webm" hidden>
           <button type="button" class="ax-btn" id="nlChooseVideo">${I("video", 16)}<span>Choose video</span></button>
@@ -426,8 +426,48 @@ async function addListingDialog(ctx, ls, list) {
     previewUrls.forEach((url) => URL.revokeObjectURL(url));
     previewUrls = [];
   };
-  $("#nlChoosePhotos", form).onclick = () => photoInput.click();
-  $("#nlChooseVideo", form).onclick = () => videoInput.click();
+  const bindMediaDrop = (zone, input, multiple, acceptedTypes) => {
+    const choose = () => input.click();
+    zone.addEventListener("click", (event) => {
+      if (!event.target.closest("button")) choose();
+    });
+    zone.addEventListener("keydown", (event) => {
+      if (event.target !== zone || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      choose();
+    });
+    ["dragenter", "dragover"].forEach((type) => zone.addEventListener(type, (event) => {
+      event.preventDefault();
+      zone.classList.add("is-dragging");
+    }));
+    ["dragleave", "drop"].forEach((type) => zone.addEventListener(type, (event) => {
+      event.preventDefault();
+      zone.classList.remove("is-dragging");
+    }));
+    zone.addEventListener("drop", (event) => {
+      const dropped = Array.from(event.dataTransfer?.files || []).filter((file) => acceptedTypes.includes(file.type));
+      if (!dropped.length) return toast("That file type isn’t supported here.", { tone: "bad" });
+      if (typeof DataTransfer !== "function")
+        return toast("Use the Choose button to select those files in this browser.");
+      const transfer = new DataTransfer();
+      const files = multiple ? [...Array.from(input.files || []), ...dropped] : dropped.slice(0, 1);
+      files.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  const photoZone = photoInput.closest(".nl-upload-zone");
+  const videoZone = videoInput.closest(".nl-upload-zone");
+  bindMediaDrop(photoZone, photoInput, true, ["image/jpeg", "image/png", "image/webp"]);
+  bindMediaDrop(videoZone, videoInput, false, ["video/mp4", "video/webm"]);
+  $("#nlChoosePhotos", form).onclick = (event) => {
+    event.stopPropagation();
+    photoInput.click();
+  };
+  $("#nlChooseVideo", form).onclick = (event) => {
+    event.stopPropagation();
+    videoInput.click();
+  };
   photoInput.addEventListener("change", () => {
     clearPreviewUrls();
     const files = [...(photoInput.files || [])];
