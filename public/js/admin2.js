@@ -203,16 +203,16 @@ export async function route(ctx, sub) {
 }
 
 // ---------- shared status helpers ----------
-export const listingState = (l) =>
-  l.archived
-    ? "archived"
-    : l.status === "rejected"
-      ? "rejected"
-      : /flag/i.test(l.status || "")
-        ? "flagged"
-        : /pending/i.test(l.status || "")
-          ? "pending"
-          : "active";
+export const listingState = (l) => {
+  const status = String(l.backendStatus || l.status || "").toLowerCase();
+  if (l.archived || status === "archived") return "archived";
+  if (status === "rejected") return "rejected";
+  if (/flag|changes/.test(status)) return "flagged";
+  if (/pending/.test(status)) return "pending";
+  if (status === "draft") return "draft";
+  if (status === "paused") return "paused";
+  return "active";
+};
 export const isPendingL = (l) => ["pending", "flagged"].includes(listingState(l));
 const thumbOf = (l) => l.thumb || l.images?.[0] || "";
 const where = (l) => [l.area, l.city].filter(Boolean).join(", ");
