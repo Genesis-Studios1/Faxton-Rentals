@@ -675,6 +675,9 @@ export async function myHomePage(ctx, tab = "") {
         };
         const processPhoto = async (file) => {
           if (!file) return;
+          photo = "";
+          photoPreview.hidden = true;
+          photoPreview.replaceChildren();
           $("#rqE", m.el).textContent = "";
           if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
             photoName.textContent = "Choose a JPG, PNG or WebP image";
@@ -693,6 +696,8 @@ export async function myHomePage(ctx, tab = "") {
             $("#rqRemovePhoto", m.el).onclick = clearPhoto;
           } catch (error) {
             photo = "";
+            photoPreview.hidden = true;
+            photoPreview.replaceChildren();
             photoName.textContent = "Photo could not be prepared";
             $("#rqE", m.el).textContent = error.message || "That picture couldn’t be read.";
           }
