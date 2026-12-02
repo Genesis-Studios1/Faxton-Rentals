@@ -2705,8 +2705,9 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
   const live = ls.filter(isActive),
     pend = ls.filter(isPendingL),
     tenants = apps.filter((application) =>
-      application.rentalState === "rented" ||
-      (!application.rentalState && /^(active|executed)$/i.test(application.status || ""))
+      application.hasExecutedTenancy === true ||
+      (application.hasExecutedTenancy == null && !application.rentalState &&
+        /^(active|executed)$/i.test(application.status || ""))
     ),
     occupied = new Set([
       ...apps
