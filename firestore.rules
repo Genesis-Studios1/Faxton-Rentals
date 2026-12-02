@@ -110,7 +110,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'email', 'dateOfBirth', 'role', 'saved', 'createdAt', 'phone', 'location', 'prefs', 'notify', 'privacy', 'photo', 'country', 'city', 'state', 'lga', 'agency', 'agentInfo', 'verification', 'onboarding'])
         && short(request.resource.data.name, 120)
         && request.resource.data.dateOfBirth is string
-        && request.resource.data.dateOfBirth.matches('^\\d{4}-\\d{2}-\\d{2}
+        && request.resource.data.dateOfBirth.size() == 10
         && request.resource.data.saved is list && request.resource.data.saved.size() <= 500 && profileOk(request.resource.data)
         && (!('verification' in request.resource.data) || (request.resource.data.verification.status == 'pending' && request.resource.data.role in ['agent', 'agency']))
         && (!('agency' in request.resource.data) || request.resource.data.agency.size() <= 20)
