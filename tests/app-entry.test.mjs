@@ -41,6 +41,7 @@ test("the Firebase Hosting app domain opens the app directly without replacing t
   assert.ok(redirect.includes('window.location.pathname === "/"'));
   assert.ok(redirect.includes('new URL("/app/", window.location.origin)'));
   assert.ok(!redirect.includes('host === "faxtonrentals.com"'));
+  assert.ok(!redirect.includes("display-mode") && !redirect.includes("navigator.standalone"), "standalone marketing roots must not be redirected");
   assert.ok(sw.includes('"legacy-redirect"'));
   assert.ok(!sw.includes("splash-assets.js"));
   assert.ok(!sw.includes("img/splash-"));
