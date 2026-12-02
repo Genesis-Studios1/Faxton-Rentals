@@ -31,7 +31,11 @@ await env.withSecurityRulesDisabled(async (c) => {
     ["lord", "landlord"],
     ["oth", "renter"],
   ])
-    await setDoc(doc(d, "users/" + u), { role: r });
+    await setDoc(doc(d, "users/" + u), {
+      role: r,
+      ...(u === "ren" ? { dateOfBirthAt: new Date("1990-01-01T00:00:00.000Z") } : {}),
+      ...(u === "oth" ? { dateOfBirthAt: new Date("2010-06-15T00:00:00.000Z") } : {}),
+    });
   await setDoc(doc(d, "listings/l1"), { status: "active", ownerUid: "lord", title: "x" });
   await setDoc(doc(d, "listings/l2"), { status: "active", title: "platform" });
   await setDoc(doc(d, "applications/ap1"), {
@@ -146,6 +150,11 @@ await t(
   getDoc(doc(env.unauthenticatedContext().firestore(), "config/payments")),
   false
 );
+// Applications must be submitted by an adult renter.
+const applicationDraft = { uid: "ren", ownerUid: "lord", listingId: "l1", status: "Under review", title: "Palm", name: "Ren" };
+await t("adult renter creates an application", addDoc(collection(ren, "applications"), applicationDraft));
+await t("under-18 renter cannot create an application", addDoc(collection(oth, "applications"), { ...applicationDraft, uid: "oth", name: "Other" }), false);
+
 // paymentProofs
 const PR = {
   uid: "ren",
@@ -164,6 +173,7 @@ const PR = {
 };
 const a = await addDoc(collection(ren, "paymentProofs"), PR);
 await t("renter creates own proof", Promise.resolve());
+await t("under-18 renter cannot submit a payment proof", addDoc(collection(oth, "paymentProofs"), { ...PR, uid: "oth", applicationId: "ap3" }), false);
 await t("create for someone else denied", addDoc(collection(oth, "paymentProofs"), PR), false);
 await t(
   "status must start Submitted",
@@ -372,6 +382,9 @@ await t(
   "existing: owner still sets status",
   updateDoc(doc(lord, "viewings/v3"), { status: "Confirmed" })
 );
+// Under-18 applicants cannot create a tenancy record, even if an old application exists.
+await t("under-18 user cannot create a tenancy", setDoc(doc(oth, "tenancies/ap3"), { uid: "oth", ownerUid: "lord", title: "Palm" }), false);
+
 // applications: withdraw
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();
