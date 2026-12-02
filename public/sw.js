@@ -108,6 +108,7 @@ const EXTRA = [
     "viewsafe",
     "push-config",
     "push-notifications",
+    "legacy-redirect",
   ].map((n) => "js/" + n + ".js"),
 ];
 
