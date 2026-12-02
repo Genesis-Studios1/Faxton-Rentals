@@ -964,6 +964,7 @@ async function ensureProfile(u, extra = {}) {
       const d = {
         name: u.displayName || intent.name || "",
         email: u.email,
+        dateOfBirth: intent.dateOfBirth,
         saved: [],
         createdAt: serverTimestamp(),
         onboarding: { completed: false },
@@ -1058,13 +1059,14 @@ async function signIn(email, pw, remember = true) {
   return p?.role || "renter";
 }
 let pendingSignupProfileIntent = null;
-async function signUp(name, email, pw, role, details, photo, residence) {
+async function signUp(name, email, pw, role, details, photo, residence, dateOfBirth) {
   pendingSignupProfileIntent = {
     name,
     role: ["agent", "landlord", "agency"].includes(role) ? role : "renter",
     details,
     photo,
     residence,
+    dateOfBirth,
   };
   let c;
   try {
@@ -1571,13 +1573,14 @@ async function nativeGoogleToken() {
   return { idToken, accessToken: r.credential.accessToken };
 }
 let pendingGoogleProfileIntent = null;
-async function signInGoogle(chosen = "renter", details, residence, photo) {
+async function signInGoogle(chosen = "renter", details, residence, photo, dateOfBirth) {
   // Share the selected role with the auth-state listener while Firebase finishes signing in.
   pendingGoogleProfileIntent = {
     role: ["landlord", "agency", "agent"].includes(chosen) ? chosen : "renter",
     details,
     residence,
     photo,
+    dateOfBirth,
   };
   if (inAppShell()) {
     let nativeCredential;
