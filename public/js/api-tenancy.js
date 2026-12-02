@@ -48,8 +48,18 @@ export async function createBackendTenancyAgreement(applicationId) {
     `/v1/applications/${encodeURIComponent(applicationId)}/tenancy-agreements`,
     {}
   );
-  if (!idOk(result?.id) || result.status !== "draft")
-    throw new TypeError("The backend did not prepare a valid agreement.");
+  if (!idOk(result?.id) || !["draft", "awaiting_signatures", "executed"].includes(result.status))
+    throw new TypeError("The backend did not prepare or locate a valid agreement.");
+  return result;
+}
+export async function cancelBackendTenancyAgreement(agreementId) {
+  if (!idOk(agreementId)) throw new TypeError("Invalid tenancy agreement identifier.");
+  const result = await apiPost(
+    `/v1/tenancy-agreements/${encodeURIComponent(agreementId)}/cancel`,
+    {}
+  );
+  if (!idOk(result?.id) || result.status !== "cancelled" || result.rentalState !== "available")
+    throw new TypeError("The backend did not confirm cancellation and reservation release.");
   return result;
 }
 export async function sendBackendTenancyAgreement(agreementId) {
