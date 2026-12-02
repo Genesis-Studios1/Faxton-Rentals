@@ -11,6 +11,7 @@ import { listingState, isPendingL, roleOf, emailPending } from "./admin2.js";
 import { locFields, mountLoc, listingLoc, listingLocError } from "./loc.js";
 import { updateBackendProperty, archiveBackendProperty, restoreBackendProperty } from "./api-properties.js";
 import { apiConfigured } from "./api-client.js";
+import { listBackendAdminProperties } from "./api-admin.js";
 
 const {
   $,
@@ -188,7 +189,15 @@ export function overview(ctx) {
       title: "Overview",
       head: false,
       kpis: true,
-      cols: ["listings", "applications", "viewings", "users", "tickets"],
+      cols: [
+        apiConfigured()
+          ? ["listings", () => listBackendAdminProperties({ limit: 50, offset: 0 })]
+          : "listings",
+        "applications",
+        "viewings",
+        "users",
+        "tickets",
+      ],
       what: "the overview",
       async render({ listings: ls, applications: ap, viewings: vw, users: us, tickets: tk }) {
         const date = new Date().toLocaleDateString("en-GB", {
@@ -197,7 +206,7 @@ export function overview(ctx) {
           month: "short",
           year: "numeric",
         });
-        const canSeed = ctx.S.isOwner && !ls.length && st.demoMode();
+        const canSeed = ctx.S.isOwner && !apiConfigured() && !ls.length && st.demoMode();
         const head = `<header class="ax-ph"><div class="ax-ph-t"><span class="ax-eyebrow">Overview · ${esc(date)}</span><h1>${esc(hello)}</h1><p class="ax-sub">Here is what needs you today.</p></div><div class="ax-ph-a"><label class="ax-sr" for="ovp">Period</label><select class="ax-input" id="ovp" style="width:auto">${PERIODS.map(([v, l]) => `<option value="${v}" ${v === period ? "selected" : ""}>${l}</option>`).join("")}</select>${btn("Export report", { ic: "download", attrs: "data-act=export" })}${canSeed ? btn("Add demo listings (sample data)", { attrs: "data-act=seed" }) : ""}<button type="button" class="ax-ib ax-refresh" data-ax="refresh" aria-label="Refresh">${I("refresh", 18)}</button></div></header>`;
         const build = () => {
           const bs = buckets(period),
@@ -2700,7 +2709,7 @@ function portfolio(ctx, { ls, apps, views, offers, maint }, kind) {
     );
   const props = ls.map(
     (l) =>
-      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Rent" class="al-right"><span class="ax-money">${naira(l.price)}</span></td><td data-label="Enquiries" class="al-right num">${perL(l.id)}</td><td data-role="status" data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : (l.archived || l.status === "archived") ? chipFor("listing", "archived") : occupied.has(l.id) ? chipFor("listing", "occupied") : chipFor("listing", "available")}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l, ctx.S.user?.uid)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
+      `<tr data-id="${esc(l.id)}"><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td data-label="Rent" class="al-right"><span class="ax-money">${naira(l.price)}</span></td><td data-label="Enquiries" class="al-right num">${perL(l.id)}</td><td data-role="status" data-label="Status">${isPendingL(l) ? chipFor("listing", "pending") : (l.archived || l.status === "archived") ? chipFor("listing", "archived") : occupied.has(l.id) ? chipFor("listing", "occupied") : chipFor("listing", "available")}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) && l.available !== false ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l, ctx.S.user?.uid)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
   );
   const recent = [...apps].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 5);
   const html = `${verifyBanner(ctx, needsV, vst, true)}<div class="ax-attns" style="grid-template-columns:repeat(4,minmax(0,1fr))" data-t="att">${attn({ label: "Applications to review", count: apps.filter((a) => /review/i.test(a.status || "")).length, href: kind === "agency" ? "/agency" : "/portfolio", icon: "doc" })}${attn({ label: "Viewing requests", count: pv.length, href: "/portfolio", icon: "calDots" })}${attn({ label: "Maintenance requests", count: maint.filter((m) => m.status === "Open").length, href: "/tenants/maintenance", icon: "tool" })}${attn({ label: "Offers awaiting your reply", count: open.length, href: "/offers", icon: "tag" })}</div>
@@ -2927,7 +2936,7 @@ function agentDash(ctx, { ls, apps, views, offers }, sub) {
         [["Property"], ["Rent / yr", "al-right"], ["Enquiries", "al-right"], ["Status"], [""]],
         ls.map(
           (l) =>
-            `<tr><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td class="al-right" data-label="Rent"><span class="ax-money">${naira(l.price)}</span></td><td class="al-right num" data-label="Enquiries">${perL(l.id).e}</td><td data-role="status" data-label="Status">${chipFor("listing", listingState(l) === "active" ? "available" : listingState(l))}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l, ctx.S.user?.uid)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
+            `<tr><td data-role="title" data-label="Property"><div class="ax-id">${thumb(thumbOf(l), 32)}<div><b>${esc(l.title)}</b><small>${esc([l.area, l.city].filter(Boolean).join(", "))}</small></div></div></td><td class="al-right" data-label="Rent"><span class="ax-money">${naira(l.price)}</span></td><td class="al-right num" data-label="Enquiries">${perL(l.id).e}</td><td data-role="status" data-label="Status">${chipFor("listing", listingState(l) === "active" ? "available" : listingState(l))}</td><td data-role="actions" class="al-right"><div class="ax-ra" style="justify-content:flex-end">${isActive(l) && l.available !== false ? btn("View", { size: "sm", href: "#/home/" + encodeURIComponent(l.id) }) : ""}${listingControls(l, ctx.S.user?.uid)}${btn(l.hasPin ? "Edit location" : "Set location", { size: "sm", ic: "pin", attrs: `data-loc="${esc(l.id)}"` })}</div></td></tr>`
         ),
         empty({ icon: "home", title: "You haven’t added a property yet." })
       ),
