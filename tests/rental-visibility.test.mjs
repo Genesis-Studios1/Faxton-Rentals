@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+test("Admin listings defaults to all statuses so published properties remain visible", () => {
+  const source = read("../public/js/phase8-property-review.js");
+  assert.match(source, /<option value="" selected>All statuses<\/option>/);
+  assert.match(source, /id="propertyRowsHeading">All listings<\/h2>/);
+});
+
+test("My Rentals uses executed backend agreements and keeps a saved property fallback", () => {
+  const source = read("../public/js/pages.js");
+  assert.match(source, /st\.myTenancyAgreements\(\)/);
+  assert.match(source, /item\?\.status === "executed"/);
+  assert.match(source, /liveListing \|\| act\?\.l/);
+  assert.match(source, /propertyTitle \|\| act\?\.title/);
+});
+
+test("Admin Tenants loads backend tenancy agreements rather than relying only on Firestore", () => {
+  const source = read("../public/js/tenants.js");
+  assert.match(source, /if \(apiConfigured\(\)\)/);
+  assert.match(source, /st\.myTenancyAgreements\(\)/);
+  assert.match(source, /toTenancyAgreementViewModel/);
+});
+
+test("Firestore demo listings cannot be seeded into a backend-powered app", () => {
+  const source = read("../public/js/store.js");
+  assert.match(source, /if \(apiConfigured\(\)\) \{/);
+  assert.match(source, /Demo listings are Firestore-only/);
+});
