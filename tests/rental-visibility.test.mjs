@@ -19,6 +19,7 @@ test("My Rentals shows approved applications while keeping executed agreements a
   assert.match(source, /agreement\?\.propertyTitle \|\| act\.title/);
   assert.match(source, /rentalStatus = agreement \? "active" : act \? "agreement_pending"/);
   assert.match(source, /Approved · agreement pending/);
+  assert.match(source, /rentalStatus: act \? "active" : null/);
 });
 
 test("Admin Tenants loads backend agreements and approved applications", () => {
