@@ -141,3 +141,11 @@ test("agreement preparation accepts an existing live agreement and exposes safe 
   assert.ok(page.includes('data-cancel="'));
   assert.ok(page.includes("The property will become available again"));
 });
+
+test("owner-only listing controls compare the Neon owner ID with the linked backend profile ID", () => {
+  const dashboard = source("../public/js/dash.js");
+  const mapper = source("../public/js/api-property-mapper.js");
+  assert.ok(mapper.includes("ownerUid: property.ownerUserId || null"));
+  assert.ok(dashboard.includes("property.ownerUid === currentUserId"));
+  assert.ok(dashboard.includes("listingControls(l, ctx.S.profile?.id || ctx.S.user?.uid)"));
+});
