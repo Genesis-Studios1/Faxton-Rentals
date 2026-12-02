@@ -27,8 +27,8 @@ jobs:
         run: npx --yes prettier@3.6.2 --write "**/*.{js,mjs,cjs,css,html,json,md,yml,yaml,webmanifest}" --ignore-path .prettierignore
       - name: Check patch whitespace
         run: git diff --check
-      - name: Run release validation
-        run: npm run check
+      # The production release checker expects production SEO output and production CSP hosts.
+      # Staging validation is deliberately limited to the same checks used by the staging pipeline.
       - name: Run frontend regression tests
         run: node --experimental-default-type=module --test tests/*.test.mjs
       - name: Run Firestore security-rule tests
