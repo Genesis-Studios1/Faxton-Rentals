@@ -1725,13 +1725,23 @@ export function addProperty(ctx, done) {
     <div class="ax-field full"><span>Location on the map</span><div style="display:flex;align-items:center;gap:10px">${btn("Set location on map", { size: "sm", ic: "pin", attrs: "id=npLoc" })}<span class="ax-muted" id="npLocT">Not set yet</span></div></div>
     <div class="ax-field full np-media-field nl-section nl-media-section">
       <strong class="nl-section-title">${I("img", 17)}<span>Property photos</span></strong>
-      <p class="ax-muted np-help">Upload JPG, PNG or WebP files directly. Up to 30 photos, 10 MB each. Files are stored securely in Cloudflare R2.</p>
-      <input class="ax-input np-file-input" id="npPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+      <p class="ax-muted np-help">Add clear photos of the exterior, living spaces and bedrooms. Up to 30 images, 10 MB each.</p>
+      <div class="np-drop-zone" id="npPhotoDrop">
+        <span class="np-drop-zone-ic">${I("images", 22)}</span>
+        <div class="np-drop-zone-copy"><b>Add property photos</b><small>JPG, PNG or WebP · Select up to 30 photos</small><span id="npPhotoSelection" role="status" aria-live="polite">No photos selected</span></div>
+        <button type="button" class="ax-btn" id="npChoosePhotos">${I("folder-open", 16)}<span>Choose photos</span></button>
+        <input class="np-file-input" id="npPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      </div>
     </div>
     <div class="ax-field full np-media-field nl-section nl-media-section">
-      <strong class="nl-section-title">${I("video", 17)}<span>Property videos</span></strong>
-      <p class="ax-muted np-help">Upload one MP4 or WebM video (up to 250 MB). It must be longer than 1 minute 30 seconds.</p>
-      <input class="ax-input np-file-input" id="npVideoFiles" type="file" accept="video/mp4,video/webm">
+      <strong class="nl-section-title">${I("video", 17)}<span>Property video</span></strong>
+      <p class="ax-muted np-help">Add one MP4 or WebM walkthrough video, up to 250 MB and longer than 1 minute 30 seconds.</p>
+      <div class="np-drop-zone" id="npVideoDrop">
+        <span class="np-drop-zone-ic">${I("video", 22)}</span>
+        <div class="np-drop-zone-copy"><b>Add a walkthrough video</b><small>MP4 or WebM · One video</small><span id="npVideoSelection" role="status" aria-live="polite">No video selected (optional)</span></div>
+        <button type="button" class="ax-btn" id="npChooseVideo">${I("folder-open", 16)}<span>Choose video</span></button>
+        <input class="np-file-input" id="npVideoFiles" type="file" accept="video/mp4,video/webm" hidden>
+      </div>
     </div>
     <div class="ax-field full np-upload-status" id="npUploadStatus" hidden>
       <div class="np-upload-top"><span id="npUploadText">Preparing uploads…</span><b id="npUploadPercent">0%</b></div>
@@ -1944,17 +1954,55 @@ export function addProperty(ctx, done) {
     }
   };
 
-  $("#npPhotoFiles", d.el).addEventListener("change", () => {
-    const files = Array.from($("#npPhotoFiles", d.el).files || []);
-    $("#npPhotoFiles", d.el).title = files.length ? `${files.length} photo file(s) selected` : "";
-  });
-  $("#npVideoFiles", d.el).addEventListener("change", () => {
-    const files = Array.from($("#npVideoFiles", d.el).files || []);
-    $("#npVideoFiles", d.el).title = files.length ? `${files.length} video file selected` : "";
-  });
-
   const photoInput = $("#npPhotoFiles", d.el);
   const videoInput = $("#npVideoFiles", d.el);
+  const wireFileDrop = (zoneId, chooseId, input, multiple, accepts) => {
+    const zone = $(zoneId, d.el);
+    const choose = () => input.click();
+    $(chooseId, d.el).onclick = (event) => {
+      event.stopPropagation();
+      choose();
+    };
+    zone.onclick = (event) => {
+      if (!event.target.closest("button")) choose();
+    };
+    ["dragenter", "dragover"].forEach((type) => zone.addEventListener(type, (event) => {
+      event.preventDefault();
+      zone.classList.add("is-dragging");
+    }));
+    ["dragleave", "drop"].forEach((type) => zone.addEventListener(type, (event) => {
+      event.preventDefault();
+      zone.classList.remove("is-dragging");
+    }));
+    zone.addEventListener("drop", (event) => {
+      const dropped = Array.from(event.dataTransfer?.files || []).filter((file) => accepts.includes(file.type));
+      if (!dropped.length) return toast("That file type isn’t supported here.", { tone: "bad" });
+      if (typeof DataTransfer !== "function")
+        return toast("Use the Choose button to select those files in this browser.");
+      const transfer = new DataTransfer();
+      const files = multiple ? [...Array.from(input.files || []), ...dropped] : dropped.slice(0, 1);
+      files.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    zone.addEventListener("keydown", (event) => {
+      if (event.target !== zone || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      choose();
+    });
+  };
+  wireFileDrop("#npPhotoDrop", "#npChoosePhotos", photoInput, true, ["image/jpeg", "image/png", "image/webp"]);
+  wireFileDrop("#npVideoDrop", "#npChooseVideo", videoInput, false, ["video/mp4", "video/webm"]);
+  photoInput.addEventListener("change", () => {
+    const files = Array.from(photoInput.files || []);
+    $("#npPhotoSelection", d.el).textContent = files.length
+      ? `${files.length} of 30 photos selected`
+      : "No photos selected";
+  });
+  videoInput.addEventListener("change", () => {
+    const file = videoInput.files?.[0];
+    $("#npVideoSelection", d.el).textContent = file ? file.name : "No video selected (optional)";
+  });
   const photoField = photoInput.closest(".ax-field");
   const videoField = videoInput.closest(".ax-field");
   const photoPreview = document.createElement("div");
