@@ -1787,7 +1787,7 @@ export function addProperty(ctx, done) {
     panels[step].append(node);
   }
   const reviewPanel = panels[5];
-  reviewPanel.innerHTML = '<div class="np-review-wrap"><div class="np-review-heading"><span class="np-review-icon">${I("clipboard-check", 22)}</span><div><strong>Your listing summary</strong><p>Make sure the location, rent and property details are correct.</p></div></div><div id="npReview" class="np-review-grid" aria-live="polite"></div><p class="np-review-note">New listings are sent for review before they appear publicly. You can manage your listing from your dashboard.</p></div>';
+  reviewPanel.innerHTML = '<div class="np-review-wrap"><div class="np-review-heading"><span class="np-review-icon" aria-hidden="true">✓</span><div><strong>Your listing summary</strong><p>Make sure the location, rent and property details are correct.</p></div></div><div id="npReview" class="np-review-grid" aria-live="polite"></div><p class="np-review-note">New listings are sent for review before they appear publicly. You can manage your listing from your dashboard.</p></div>';
   form.prepend(wizardHead);
   panels.forEach((panel) => form.append(panel));
   if (errorNode) {
@@ -2084,6 +2084,8 @@ export function addProperty(ctx, done) {
     }
   };
   showStep(0);
+  photoInput.addEventListener("change", renderPhotoPreview);
+  videoInput.addEventListener("change", renderVideoSummary);
   [photoInput, videoInput].forEach((input) => input.addEventListener("change", refreshListingReview));
 
 
