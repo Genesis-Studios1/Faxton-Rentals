@@ -370,17 +370,17 @@ async function addListingDialog(ctx, ls, list) {
       <div id="nlCustomFeatures" style="display:grid;gap:8px;margin-top:10px"></div>
       <button type="button" class="ax-btn" id="nlAddFeature" style="margin-top:10px">${I("plus", 16)}<span>Add another feature</span></button>
     </div>
-    <div class="ax-field full nl-section nl-media-section" style="padding:14px;border:1px solid var(--ax-border);border-radius:12px">
-      <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted" style="display:block;margin:4px 0 12px">Add clear photos of the rooms and exterior. You can upload up to 30 photos (10 MB each) and one MP4 or WebM video longer than 1 minute 30 seconds.</small>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
-        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong, var(--ax-border));border-radius:10px;background:var(--ax-surface-2, transparent)">
+    <div class="ax-field full nl-section nl-media-section">
+      <strong class="nl-section-title">${I("img", 17)}<span>Property photos and video</span></strong><small class="ax-muted nl-media-help">Add clear photos of the rooms and exterior. You can upload up to 30 photos (10 MB each) and one MP4 or WebM video longer than 1 minute 30 seconds.</small>
+      <div class="nl-upload-grid">
+        <section class="nl-upload-zone">
           <b>Property photos</b><small class="ax-muted">JPG, PNG or WebP · Up to 30 photos</small>
           <input type="file" id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
           <button type="button" class="ax-btn" id="nlChoosePhotos">${I("img", 16)}<span>Choose photos</span></button>
           <span class="ax-muted" id="nlPhotoNames" aria-live="polite">No photos selected</span>
-          <div id="nlPhotoPreview" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+          <div id="nlPhotoPreview" class="nl-photo-preview"></div>
         </section>
-        <section style="display:grid;align-content:start;gap:8px;padding:14px;border:1px dashed var(--ax-border-strong, var(--ax-border));border-radius:10px;background:var(--ax-surface-2, transparent)">
+        <section class="nl-upload-zone">
           <b>Property video</b><small class="ax-muted">MP4 or WebM · Up to 250 MB</small>
           <input type="file" id="nlVideoFile" accept="video/mp4,video/webm" hidden>
           <button type="button" class="ax-btn" id="nlChooseVideo">${I("video", 16)}<span>Choose video</span></button>
@@ -441,7 +441,7 @@ async function addListingDialog(ctx, ls, list) {
         .map((file) => {
           const url = URL.createObjectURL(file);
           previewUrls.push(url);
-          return `<img src="${url}" alt="${esc(file.name)}" title="${esc(file.name)}" style="width:54px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--ax-border)">`;
+          return `<img src="${url}" alt="${esc(file.name)}" title="${esc(file.name)}" class="nl-photo-thumb">`;
         })
         .join("") +
       (files.length > 8
