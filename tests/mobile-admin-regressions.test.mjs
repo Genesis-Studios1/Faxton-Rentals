@@ -93,3 +93,12 @@ test("background push opens the message, offer or notification screen from the p
   assert.ok(worker.includes('payload.data?.url || "/app/#/notifications"'));
   assert.ok(worker.includes('event.notification.data?.url || "/app/"'));
 });
+
+test("listing media file inputs marked hidden remain hidden despite upload styling", () => {
+  const adminCss = source("../public/css/admin.css");
+  const admin = source("../public/js/admin2.js");
+  assert.ok(admin.includes('id="nlPhotoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden'));
+  assert.ok(admin.includes('id="nlVideoFile" accept="video/mp4,video/webm" hidden'));
+  assert.ok(adminCss.includes('.nl-form .nl-media-section input[type="file"]:not([hidden])'));
+  assert.ok(adminCss.includes('.nl-form .nl-media-section input[type="file"][hidden] {\\n  display: none !important;'));
+});
