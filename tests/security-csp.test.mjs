@@ -35,7 +35,8 @@ test("the branded app splash markup, script and cached images are fully removed"
   assert.ok(!sw.includes("splash-assets.js"));
   assert.ok(!sw.includes("img/splash-"));
   assert.ok(main.includes('document.dispatchEvent(new Event("app-ready"))'));
-  assert.ok(sw.includes('const BUILD = "2026-12-02.2";'));
-  assert.ok(ui.includes('export const BUILD = "2026-12-02.2";'));
-  assert.match(appHtml, /\?v=2026-12-02\.2/);
+  const build = ui.match(/export const BUILD = "([^"]+)";/)?.[1];
+  assert.ok(build, "the app build identifier must be declared");
+  assert.ok(sw.includes(`const BUILD = "${build}";`), "service worker and UI build identifiers must match");
+  assert.ok(appHtml.includes(`?v=${build}`), "app assets must use the current build identifier");
 });
