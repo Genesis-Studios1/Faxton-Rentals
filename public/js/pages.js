@@ -1263,7 +1263,13 @@ export async function rentalPage(ctx) {
     [docs, proofs] = await Promise.all([st.myDocs(ctx.S.user), PAY.myProofs(ctx.S.user.uid)]);
   const first = (ctx.S.user.displayName || "").split(" ")[0],
     paid = proofs.filter((p) => p.status === "Confirmed").reduce((s, p) => s + (+p.amount || 0), 0),
-    lastPaid = proofs.find((p) => p.status === "Confirmed");
+    lastPaid = proofs.find((p) => p.status === "Confirmed"),
+    hasApprovedApplication = apps.some((application) => ACTIVE(application.status)),
+    emptyRentalHint = apiConfigured()
+      ? hasApprovedApplication
+        ? "Your application is approved. Your rental appears here once both parties sign the tenancy agreement."
+        : "Once both parties sign the tenancy agreement, your rental, payments and documents appear here."
+      : "Once an application is approved, your tenancy, payments and documents appear here.";
   const quick = [
     ["#/documents", "pdf", "Documents", "Agreements, receipts and ID"],
     ["#/payments", "wallet", "Payments", "Pay by bank transfer, get receipts"],
@@ -1301,12 +1307,12 @@ export async function rentalPage(ctx) {
     act && l
       ? `<section class="rf-card rf-hero"><img src="${esc(l.images?.[0] || l.thumb || "")}" alt=""><div class="rf-hero-in"><span class="rf-pill ok"><i></i>Active tenancy</span><h2>${esc(l.title)}</h2><p class="rf-loc">${icon("pin", 16)} ${esc(locOf(l))}</p>
       <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>${rentLabel}</small><b>${naira(rentAmount)}${rentSuffix}</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
-      : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: "Once an application is approved, your tenancy, payments and documents appear here.", action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
+      : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: emptyRentalHint, action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
   const a0 = l?.agent || null;
-  const checklist = act
+  const checklist = tenant
     ? [
         ["Application approved", true],
-        ["Tenancy agreement added", docs.some((d) => d.type === "Agreement")],
+        ["Tenancy agreement signed", true],
         ["First payment confirmed", paid > 0],
         ["Moved in", false],
         ["Renewal reminder set", false],
@@ -1314,8 +1320,8 @@ export async function rentalPage(ctx) {
     : [
         ["Find a home", true],
         ["Apply for a home", apps.length > 0],
-        ["Application approved", false],
-        ["Sign the tenancy agreement", false],
+        ["Application approved", hasApprovedApplication],
+        [apiConfigured() && hasApprovedApplication ? "Sign the tenancy agreement" : "Await application decision", false],
         ["Move in", false],
       ];
   const open = apps.filter((a) => /review|awaiting/i.test(a.status)).length,
