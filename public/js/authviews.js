@@ -17,6 +17,7 @@ import { saveProfile } from "./store.js";
 import { locFields, mountLoc, resFields } from "./loc.js";
 import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
+import { isAtLeast18 } from "./age.js";
 import { toBackendOnboardingPayload } from "./api-onboarding-mapper.js";
 const selectAll = (selector, root = document) => [...root.querySelectorAll(selector)];
 const logoLink = (cls = "", href = "#/") =>
@@ -99,6 +100,8 @@ export function authPage(ctx, mode) {
     : `${photoRow}
       ${fieldHtml("name", "Full name", { ic: "user", ph: "Your full name", attrs: 'autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80"' })}
       ${fieldHtml("email", "Email address", { ic: "mail", type: "email", ph: "you@example.com", attrs: 'autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"' })}
+      ${fieldHtml("dateOfBirth", "Date of birth", { ic: "calendar", type: "date", attrs: 'required autocomplete="bday"' })}
+      <p class="au-fine">You must be at least 18 years old to create a Faxton Rentals account.</p>
       <div class="au-pw">${pwField}<p class="au-caps" id="caps" hidden>${icon("info", 16, 1.8)} Caps Lock is on</p>${strengthUi}</div>
       <div class="au-f au-terms" data-f="terms"><label class="au-chk"><input type="checkbox" id="terms" aria-describedby="terms-e"><span>I agree to the <a class="au-link" href="#/terms">Terms</a> and <a class="au-link" href="#/privacy">Privacy Policy</a></span></label><p class="au-fe" id="terms-e" hidden></p></div>`;
   const html = `<div class="au au-${mode}">
@@ -229,6 +232,7 @@ export function authPage(ctx, mode) {
           JSON.stringify({
             name: v("name"),
             email: v("email"),
+            dateOfBirth: v("dateOfBirth"),
             role,
             terms: !!$("#terms", root)?.checked,
             country: v("country"),
@@ -248,6 +252,12 @@ export function authPage(ctx, mode) {
       // ----- inline validation -----
       const rules = {
         name: (v) => (v.trim().length < 2 ? "Enter your full name." : ""),
+        dateOfBirth: (v) =>
+          !v
+            ? "Enter your date of birth."
+            : !isAtLeast18(v)
+              ? "You must be at least 18 years old to create an account."
+              : "",
         email: (v) =>
           !v.trim()
             ? "Enter your email address."
@@ -453,7 +463,7 @@ export function authPage(ctx, mode) {
       // ----- restore a draft after a reload or after reading the Terms -----
       if (!login) {
         Object.assign(store, draft.d || {});
-        ["name", "email"].forEach((k) => {
+        ["name", "email", "dateOfBirth"].forEach((k) => {
           if (draft[k] && $("#" + k, root)) $("#" + k, root).value = draft[k];
         });
         if (draft.terms) $("#terms", root).checked = true;
@@ -560,7 +570,8 @@ export function authPage(ctx, mode) {
           chk = (id) => {
             if (one(id)) bad.push(id);
           };
-        if (!g) ["name", "email", "password"].forEach(chk);
+        if (!g) ["name", "email", "dateOfBirth", "password"].forEach(chk);
+        else chk("dateOfBirth");
         if (!g) {
           const terms = $("#terms", root),
             termsError = $("#terms-e", root);
@@ -576,7 +587,7 @@ export function authPage(ctx, mode) {
               ? "A few things need another look. We’ve marked them below."
               : "One thing needs another look. We’ve marked it below."
           );
-          const id = ["name", "email", "password", "terms"].find((x) => bad.includes(x)),
+          const id = ["name", "email", "dateOfBirth", "password", "terms"].find((x) => bad.includes(x)),
             input = $("#" + id, root);
           input?.focus();
           input?.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -603,7 +614,7 @@ export function authPage(ctx, mode) {
           return run(() => ctx.signIn(v.email.trim(), v.password, $("#remember", root).checked));
         }
         if (!validateSignup()) return;
-        run(() => ctx.signUp(v.name.trim(), v.email.trim(), v.password, role, null, photo, null));
+        run(() => ctx.signUp(v.name.trim(), v.email.trim(), v.password, role, null, photo, null, v.dateOfBirth));
       };
       google.onclick = async () => {
         if (busy) return;
@@ -615,7 +626,8 @@ export function authPage(ctx, mode) {
               login ? (role === "landlord" ? "landlord" : "renter") : role,
               null,
               null,
-              photo || undefined
+              photo || undefined,
+              v.dateOfBirth
             ),
           "google"
         );
