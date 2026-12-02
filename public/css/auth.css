@@ -1865,3 +1865,99 @@ html.locked body > *:not(.lk-ov) {
 :root[data-theme="dark"] .obp-page .au-f > select:invalid {
   color: #93a3ad;
 }
+
+
+/* Illustrated role-aware profile setup */
+.obp-step-art {
+  margin: 0 0 22px;
+}
+.obp-art {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 42%);
+  align-items: center;
+  min-height: 184px;
+  overflow: hidden;
+  padding: 18px 22px;
+  border: 1px solid rgba(16, 137, 106, .13);
+  border-radius: 20px;
+  background: linear-gradient(115deg, #f0f8f3 0%, #f7faf8 58%, #edf6f1 100%);
+}
+.obp-art-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  max-width: 290px;
+}
+.obp-art-copy span {
+  color: #168a68;
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.obp-art-copy b {
+  color: #12382b;
+  font-size: clamp(1.15rem, 2.6vw, 1.65rem);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+.obp-art-copy small {
+  color: #64766d;
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.obp-art-scene {
+  width: 100%;
+  max-width: 230px;
+  justify-self: end;
+  align-self: end;
+  margin: -5px -8px -16px 0;
+}
+.obp-art-tag {
+  position: absolute;
+  left: 18px;
+  bottom: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #48685a;
+  font-size: .68rem;
+  font-weight: 650;
+}
+.obp-art-tag i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #20a878;
+  box-shadow: 0 0 0 4px rgba(32, 168, 120, .12);
+}
+.obp-section > h2 {
+  margin-top: 2px;
+}
+:root[data-theme="dark"] .obp-art {
+  border-color: #284b40;
+  background: linear-gradient(115deg, #142b23, #172a25 58%, #1a3329);
+}
+:root[data-theme="dark"] .obp-art-copy b {
+  color: #e5f4eb;
+}
+:root[data-theme="dark"] .obp-art-copy small,
+:root[data-theme="dark"] .obp-art-tag {
+  color: #a9c6b7;
+}
+@media (max-width: 600px) {
+  .obp-step-art { margin-bottom: 18px; }
+  .obp-art {
+    grid-template-columns: minmax(0, 1fr) 38%;
+    min-height: 150px;
+    padding: 15px 15px 27px;
+    border-radius: 16px;
+  }
+  .obp-art-scene { width: 125%; max-width: none; margin-right: -18px; }
+  .obp-art-copy small { max-width: 190px; font-size: .76rem; }
+  .obp-art-tag { left: 15px; bottom: 9px; font-size: .62rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .obp-progress > div { transition: none; }
+}
