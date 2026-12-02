@@ -9,6 +9,7 @@ const redirect = await readFile(new URL("../public/js/legacy-redirect.js", impor
 const publicHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const appHtml = await readFile(new URL("../public/app/index.html", import.meta.url), "utf8");
 const authCss = await readFile(new URL("../public/css/auth.css", import.meta.url), "utf8");
+const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 
 test("the app root sends guests to sign-in and signed-in staff to their dashboard", () => {
   assert.ok(main.includes('path === "/" ? "#/login"'));
@@ -19,6 +20,8 @@ test("the three promotional intro screens and route are removed", () => {
   assert.ok(!authViews.includes("export function onboarding("));
   assert.ok(!authViews.includes("const OB = ["));
   assert.ok(!authViews.includes("ob2-"));
+  assert.ok(authViews.includes("const logoLink"));
+  assert.ok(authViews.includes("logoMark()"));
   assert.ok(!views.includes("AV.onboarding"));
   assert.ok(!main.includes("#/onboarding/1"));
   assert.ok(!authCss.includes(".ob2"));
@@ -38,6 +41,9 @@ test("the Firebase Hosting app domain opens the app directly without replacing t
   assert.ok(redirect.includes('window.location.pathname === "/"'));
   assert.ok(redirect.includes('new URL("/app/", window.location.origin)'));
   assert.ok(!redirect.includes('host === "faxtonrentals.com"'));
+  assert.ok(sw.includes('"legacy-redirect"'));
+  assert.ok(!sw.includes("splash-assets.js"));
+  assert.ok(!sw.includes("img/splash-"));
   const scriptAt = publicHtml.indexOf('<script src="/js/legacy-redirect.js"></script>');
   const cssAt = publicHtml.indexOf('<link rel="stylesheet"');
   assert.ok(scriptAt >= 0 && cssAt >= 0 && scriptAt < cssAt, "redirect must run before marketing styles load");
