@@ -4,38 +4,20 @@ on:
   push:
     branches: [security/audit-hardening]
   pull_request:
-    branches: [phase9-frontend-staging]
+    branches: [chore/readable-code-staging]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   audit-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
           node-version: 24.21.0
-      - name: Refresh Firestore test dependency lockfile
-        working-directory: tests/rules
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit
-          npm audit fix --package-lock-only --ignore-scripts
-      - name: Commit dependency lockfile updates
-        run: |
-          if git diff --quiet -- tests/rules/package-lock.json; then
-            echo "Firestore test dependencies are already patched."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tests/rules/package-lock.json
-          git commit -m "chore(deps): patch Firestore rules test dependencies"
-          git push origin security/audit-hardening
       - name: Install locked Firestore test dependencies
         working-directory: tests/rules
         run: npm ci --ignore-scripts
