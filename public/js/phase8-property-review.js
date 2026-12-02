@@ -23,6 +23,8 @@ const statusLabel = (status) =>
   })[status] || "Unknown";
 const statusTone = (status) =>
   status === "published" ? "ok" : status === "archived" ? "bad" : "warn";
+const rentalStateLabel = (state) =>
+  ({ available: "Available", reserved: "Reserved", rented: "Rented" })[state] || "Availability unknown";
 const errorText = (error) => String(error?.message || "Something went wrong. Please try again.");
 const money = (amount, currency, period) => {
   const value = Number(amount);
@@ -120,7 +122,7 @@ export function propertyReviewPage(ctx) {
                 return `<article class="rf-card" data-property-id="${esc(property.id)}" style="padding:16px;margin:10px 0;display:grid;gap:12px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
               <div style="min-width:0;flex:1"><h3 class="rf-h2" style="margin:0 0 5px">${esc(property.title || "Untitled listing")}</h3><div class="rf-muted">${esc([property.city, property.state, property.country].filter(Boolean).join(", ") || "Location not supplied")}</div></div>
-              <span class="rf-pill ${statusTone(status)}"><i></i>${esc(statusLabel(status))}</span>
+              <span class="rf-pill ${statusTone(status)}"><i></i>${esc(statusLabel(status))}</span> ${property.rentalState && property.rentalState !== "available" ? `<span class="rf-pill info"><i></i>${esc(rentalStateLabel(property.rentalState))}</span>` : ""}
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
               <div><b>${esc(money(property.price, property.currency, property.pricePeriod))}</b><div class="rf-muted">${esc(details || "Property details not supplied")} · Submitted ${esc(date(property.createdAt))}</div></div>
@@ -129,6 +131,7 @@ export function propertyReviewPage(ctx) {
             <details><summary style="cursor:pointer">View listing details</summary><div style="display:grid;gap:5px;margin-top:10px">
               <p style="margin:0">${esc(property.desc || "No description supplied.")}</p>
               <small class="rf-muted">Property type: ${esc(title(property.propertyType))} · Owner ID: ${esc(property.ownerUid || "—")} · Listed by ID: ${esc(property.listedByUid || "—")}</small>
+              <small class="rf-muted">Rental state: ${esc(rentalStateLabel(property.rentalState))}</small>
               <small class="rf-muted">Updated: ${esc(date(property.updatedAt))}</small>
             </div></details>
           </article>`;
