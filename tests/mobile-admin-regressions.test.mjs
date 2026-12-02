@@ -149,3 +149,12 @@ test("owner-only listing controls compare the Neon owner ID with the linked back
   assert.ok(dashboard.includes("property.ownerUid === currentUserId"));
   assert.ok(dashboard.includes("listingControls(l, ctx.S.profile?.id || ctx.S.user?.uid)"));
 });
+
+test("owner rent roll counts only applications linked to an executed agreement", () => {
+  const mapper = source("../public/js/api-rental-mapper.js");
+  const dashboard = source("../public/js/dash.js");
+  assert.ok(mapper.includes("hasExecutedTenancy: row.hasExecutedTenancy === true"));
+  assert.ok(dashboard.includes("application.hasExecutedTenancy === true"));
+  assert.ok(dashboard.includes("!application.rentalState"));
+  assert.ok(!dashboard.includes('application.rentalState === "rented" ||'));
+});
