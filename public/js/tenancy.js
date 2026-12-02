@@ -97,6 +97,7 @@ export function tenancyPage(ctx) {
                     ((actorId === a.landlordUserId && !a.landlordSignature) ||
                       (actorId === a.tenantUserId && !a.tenantSignature));
                   const canSend = isManager && a.status === "draft";
+                  const canCancel = isManager && ["draft", "awaiting_signatures"].includes(a.status);
                   const canRequest = isManager && a.status === "executed";
                   return `<article class="rf-card" style="padding:18px;margin:12px 0">
               <div style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">
@@ -113,6 +114,7 @@ export function tenancyPage(ctx) {
                 Landlord: ${a.landlordSignature ? "Acknowledged" : "Awaiting acknowledgement"} · Tenant: ${a.tenantSignature ? "Acknowledged" : "Awaiting acknowledgement"}
               </div>
               ${canSend ? '<button class="btn primary" data-send="' + esc(a.id) + '">Send for signatures</button>' : ""}
+              ${canCancel ? '<button class="btn" data-cancel="' + esc(a.id) + '">Cancel agreement and release reservation</button>' : ""}
               ${canSign ? '<div style="display:grid;gap:8px;max-width:440px"><label>Your full name<input class="ax-input" maxlength="160" data-sign-name="' + esc(a.id) + '" autocomplete="name"></label><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-sign-consent="' + esc(a.id) + '"><span>I have reviewed these terms and agree to record my acknowledgement against this agreement version.</span></label><button class="btn primary" data-sign="' + esc(a.id) + '">Acknowledge agreement</button></div>' : ""}
               ${a.status === "awaiting_signatures" && !canSign ? '<p class="rf-muted">The other party must complete their acknowledgement. Sign in with the landlord or renter account named in this agreement.</p>' : ""}
               ${canRequest ? '<button class="btn" data-request="' + esc(a.id) + '">Create rent or deposit request</button>' : ""}
@@ -146,6 +148,21 @@ export function tenancyPage(ctx) {
               await reload();
             } catch (error) {
               toast(error?.message || "Could not send agreement.");
+              button.disabled = false;
+            }
+          })
+        );
+        root.querySelectorAll("[data-cancel]").forEach((button) =>
+          button.addEventListener("click", async () => {
+            const id = button.dataset.cancel;
+            if (!window.confirm("Cancel this unsigned agreement? The property will become available again and the accepted offer will be cleared.")) return;
+            button.disabled = true;
+            try {
+              await st.cancelTenancyAgreement(id);
+              toast("Agreement cancelled. The property is available again.");
+              await reload();
+            } catch (error) {
+              toast(error?.message || "Could not cancel agreement.");
               button.disabled = false;
             }
           })
