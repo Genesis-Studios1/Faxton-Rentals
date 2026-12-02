@@ -7627,6 +7627,7 @@ select.ax-input {
   gap: 12px;
 }
 .nl-upload-zone {
+  cursor: pointer;
   display: grid;
   align-content: start;
   gap: 9px;
@@ -7734,7 +7735,7 @@ select.ax-input {
   color: var(--ax-primary);
   font-weight: 650;
 }
-.np-file-input[hidden] {
+.np-form .nl-media-section input.np-file-input[hidden] {
   display: none !important;
 }
 @media (max-width: 640px) {
@@ -7746,4 +7747,12 @@ select.ax-input {
   .np-drop-zone > .ax-btn {
     margin-left: 52px;
   }
+}
+
+.nl-upload-zone.is-dragging,
+.nl-upload-zone:focus-visible {
+  border-color: var(--ax-primary);
+  background: var(--ax-tint);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ax-primary) 13%, transparent);
 }
