@@ -1,7 +1,8 @@
 // Account setup, sign up / log in and forgot password. One responsive layout for phones and desktops.
 // Styling lives in css/auth.css (classes au-* and obp-*). Behaviour that other code relies on is kept:
 // ids #f #err #email #password #name #terms #remember #forgot #google #avBtn #avFile, [data-role] tabs, the signupDraft in sessionStorage.
-import { $, $, esc, icon } from "./ui.js";
+import { $, esc, icon } from "./ui.js";
+const selectAll = (selector, root = document) => [...root.querySelectorAll(selector)];
 import { GOOGLE, EMAIL_RE, authErr, strength, fieldHtml, fieldError } from "./authkit.js";
 import {
   ROLE_INFO,
