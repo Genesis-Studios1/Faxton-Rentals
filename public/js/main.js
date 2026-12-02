@@ -1931,14 +1931,23 @@ async function refreshAuthState(u) {
       const was = S.profile;
       S.profile = p;
       // A role change or a verification decision made by an admin shows up straight away.
-      if (was && p.role !== was.role) refreshAuthState(auth.currentUser || u).then(render);
-      else if (
+      if (was && p.role !== was.role) {
+        // Promote/demote the current tab immediately; the heavier watcher refresh runs after
+        // the matching role-gated navigation and dashboard have been painted.
+        S.role = p.role === "owner" ? "admin" : p.role || "renter";
+        S.isAdmin = S.isOwner || S.role === "admin";
+        render();
+        void refreshAuthState(auth.currentUser || u)
+          .then(render)
+          .catch((error) => console.warn("[Faxton] Role refresh did not complete:", error?.message || error));
+      } else if (
         was &&
         (p.verified !== was.verified ||
           p.verification?.status !== was.verification?.status ||
           p.onboarding?.completed !== was.onboarding?.completed)
-      )
+      ) {
         render();
+      }
     });
     S.unsubNotes?.();
     const notesWatchStartedAt = Date.now();
