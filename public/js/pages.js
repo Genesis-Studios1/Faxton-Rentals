@@ -1265,11 +1265,12 @@ export async function rentalPage(ctx) {
       html: '<div class="rf" style="max-width:760px;margin:0 auto;padding:24px 16px"><h1 class="rf-h1">My rentals is for renter accounts</h1><p class="rf-sub">Open the support console if you need staff assistance.</p><a class="btn primary" href="#/admin/support">Open support console</a></div>',
     };
   }
-  const { apps, act, l, tenant } = await tenancy(ctx),
+  const { apps, act, l, tenant, rentalStatus } = await tenancy(ctx),
     [ds, de] = tenant ? [tenant.start, tenant.end] : (act && addYear(act.moveIn)) || [],
     rentAmount = tenant?.rent ?? act?.agreedRentAmount ?? act?.rent ?? l?.price ?? 0,
-    rentLabel = tenant?.agreement?.rentPeriod === "monthly" ? "Monthly rent" : "Annual rent",
-    rentSuffix = tenant?.agreement?.rentPeriod === "monthly" ? " / month" : " / year",
+    rentPeriod = tenant?.agreement?.rentPeriod || act?.rentPeriod || l?.pricePeriod || "yearly",
+    rentLabel = rentPeriod === "monthly" ? "Monthly rent" : "Annual rent",
+    rentSuffix = rentPeriod === "monthly" ? " / month" : " / year",
     serviceCharge = Number(l?.service || 0),
     refundableDeposit = tenant?.agreement?.depositAmount ?? Number(l?.deposit || 0),
     [docs, proofs] = await Promise.all([st.myDocs(ctx.S.user), PAY.myProofs(ctx.S.user.uid)]);
@@ -1317,8 +1318,8 @@ export async function rentalPage(ctx) {
     .slice(0, 5);
   const hero =
     act && l
-      ? `<section class="rf-card rf-hero"><img src="${esc(l.images?.[0] || l.thumb || "")}" alt=""><div class="rf-hero-in"><span class="rf-pill ok"><i></i>Active tenancy</span><h2>${esc(l.title)}</h2><p class="rf-loc">${icon("pin", 16)} ${esc(locOf(l))}</p>
-      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>${rentLabel}</small><b>${naira(rentAmount)}${rentSuffix}</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
+      ? `<section class="rf-card rf-hero"><img src="${esc(l.images?.[0] || l.thumb || "")}" alt=""><div class="rf-hero-in"><span class="rf-pill ${rentalStatus === "active" ? "ok" : "warn"}"><i></i>${rentalStatus === "active" ? "Active tenancy" : "Approved · agreement pending"}</span><h2>${esc(l.title)}</h2><p class="rf-loc">${icon("pin", 16)} ${esc(locOf(l))}</p>
+      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${rentalStatus === "active" && ds ? dshort(ds) + " to " + dshort(de) : "Awaiting agreement"}</b></div><div><small>${rentLabel}</small><b>${naira(rentAmount)}${rentSuffix}</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div>${rentalStatus === "active" ? `<a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a>` : `<a class="rf-card-link" href="#/applications" style="margin-top:12px">Review your application ${chevRight(14)}</a>`}</div></section>`
       : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: emptyRentalHint, action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
   const a0 = l?.agent || null;
   const checklist = tenant || (!apiConfigured() && act)
@@ -1329,13 +1330,21 @@ export async function rentalPage(ctx) {
         ["Moved in", false],
         ["Renewal reminder set", false],
       ]
-    : [
-        ["Find a home", true],
-        ["Apply for a home", apps.length > 0],
-        ["Application approved", hasApprovedApplication],
-        [apiConfigured() && hasApprovedApplication ? "Sign the tenancy agreement" : "Await application decision", false],
-        ["Move in", false],
-      ];
+    : rentalStatus === "agreement_pending"
+      ? [
+          ["Application approved", true],
+          ["Tenancy agreement prepared", false],
+          ["Review and sign agreement", false],
+          ["First payment confirmed", false],
+          ["Move in", false],
+        ]
+      : [
+          ["Find a home", true],
+          ["Apply for a home", apps.length > 0],
+          ["Application approved", hasApprovedApplication],
+          [apiConfigured() && hasApprovedApplication ? "Sign the tenancy agreement" : "Await application decision", false],
+          ["Move in", false],
+        ];
   const open = apps.filter((a) => /review|awaiting/i.test(a.status)).length,
     renew = de ? new Date(de.getTime() + 864e5) : null;
   return {
