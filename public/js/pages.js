@@ -971,7 +971,14 @@ async function tenancy(ctx) {
     // An approved application is already a real rental record, even before both parties execute the agreement.
     const approvedApplication = apps.find((item) => item.status === "Approved") || null;
     const act = agreement
-      ? apps.find((item) => item.id === agreement.applicationId) || approvedApplication
+      ? apps.find((item) => item.id === agreement.applicationId) || {
+          id: agreement.applicationId,
+          listingId: "",
+          title: agreement.propertyTitle || "Rental property",
+          rent: agreement.rentAmount,
+          rentPeriod: agreement.rentPeriod,
+          moveIn: agreement.moveInDate || "",
+        }
       : approvedApplication;
     const liveListing = act ? listings.find((item) => item.id === act.listingId) : null;
     const image = act?.image || "";
