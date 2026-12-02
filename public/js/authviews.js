@@ -1,7 +1,7 @@
 // Account setup, sign up / log in and forgot password. One responsive layout for phones and desktops.
 // Styling lives in css/auth.css (classes au-* and obp-*). Behaviour that other code relies on is kept:
 // ids #f #err #email #password #name #terms #remember #forgot #google #avBtn #avFile, [data-role] tabs, the signupDraft in sessionStorage.
-import { $, esc, icon } from "./ui.js";
+import { $, esc, icon, logoMark } from "./ui.js";
 import { GOOGLE, EMAIL_RE, authErr, strength, fieldHtml, fieldError } from "./authkit.js";
 import {
   ROLE_INFO,
@@ -19,6 +19,8 @@ import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
 import { toBackendOnboardingPayload } from "./api-onboarding-mapper.js";
 const selectAll = (selector, root = document) => [...root.querySelectorAll(selector)];
+const logoLink = (cls = "", href = "#/") =>
+  `<a class="${cls}" href="${href}" aria-label="Faxton Rentals">${logoMark()}<span class="logo-word"><b>Faxton</b> Rentals</span></a>`;
 
 const ROLES = ["renter", "landlord", "agency", "agent"];
 const ROLE_ICON = { renter: "search", landlord: "home", agency: "building", agent: "handshake" };
