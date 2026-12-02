@@ -873,6 +873,9 @@ export const saveRelease = (id, data) =>
 export const removeRelease = (id) => deleteDoc(doc(db, "appReleases", id));
 export const setStatus = (col, id, status) => updateDoc(doc(db, col, id), { status });
 export async function seedListings() {
+  if (apiConfigured()) {
+    throw new Error("Demo listings are Firestore-only and cannot be used in the backend-powered app. Create a staging property through Admin > Listings instead.");
+  }
   if (!demoMode()) throw new Error("Demo mode is off.");
   const SEED = await loadDemoSeed(),
     b = writeBatch(db);

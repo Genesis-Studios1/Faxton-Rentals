@@ -61,6 +61,15 @@ export const photosOf = (l) =>
     (x) => typeof x === "string" && x
   );
 export const priceOf = (l) => (+l.price > 0 ? naira(l.price) : "Price on request");
+export const pricePeriodLabel = (l) =>
+  ({
+    yearly: "year",
+    annual: "year",
+    monthly: "month",
+    nightly: "night",
+    weekly: "week",
+    daily: "day",
+  })[String(l?.pricePeriod || "yearly").toLowerCase()] || "year";
 export const isOpen = (l) => l.available !== false;
 
 const REG = new Map(); // id -> listing, so a card can add its other photos only when someone looks at them
@@ -102,7 +111,7 @@ export function listingCard(l, saved, o = {}) {
     <div class="lc-body">
       <h3 class="lc-title"><a href="#/home/${esc(l.id)}">${esc(l.title || "Untitled home")}</a></h3>
       <p class="lc-loc">${icon("pin", 15)}<span>${esc(placeOf(l))}</span></p>
-      <div class="lc-price num">${esc(priceOf(l))}${+l.price > 0 ? "<small> / year</small>" : ""}</div>
+      <div class="lc-price num">${esc(priceOf(l))}${+l.price > 0 ? `<small> / ${pricePeriodLabel(l)}</small>` : ""}</div>
       <div class="lc-foot"><ul class="lc-meta">${meta}</ul><span class="lc-v" ${known ? "" : "hidden"} title="Verified agent">${verifiedBadge(16)}<em>Verified</em></span></div>${extra}
     </div></article>`;
 }
