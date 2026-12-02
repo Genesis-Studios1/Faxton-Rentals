@@ -53,6 +53,7 @@ const watch = (col, admin, me, cb, onError) =>
     (error) => {
       if (onError) onError(error);
       else console.error(`[Faxton] Failed to watch ${col}.`, error);
+      cb([]);
     }
   );
 const TABS = [
