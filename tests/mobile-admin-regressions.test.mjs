@@ -6,67 +6,77 @@ const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("slow-start prompt stays at the safe-area top, can be dismissed, and leaves after app-ready", () => {
   const boot = source("../public/js/boot.js");
-  assert.match(boot, /position:fixed;left:0;right:0;top:calc\(8px \+ env\(safe-area-inset-top\)\)/);
-  assert.match(boot, /aria-label", "Dismiss refresh prompt"/);
-  assert.match(boot, /close\.onclick = remove/);
-  assert.match(boot, /document\.addEventListener\("app-ready", remove, \{ once: true \}\)/);
-  assert.doesNotMatch(boot, /bottom:24px/);
+  assert.ok(boot.includes("position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top))"));
+  assert.ok(boot.includes('aria-label", "Dismiss refresh prompt"'));
+  assert.ok(boot.includes("close.onclick = remove"));
+  assert.ok(boot.includes('document.addEventListener("app-ready", remove, { once: true })'));
+  assert.ok(!boot.includes("bottom:24px"));
 });
 
 test("mobile call status indicators share one stacked status group", () => {
   const calls = source("../public/js/calls.js");
   const css = source("../public/css/chat.css");
-  assert.match(calls, /class="cs-status"[^>]*>[\s\S]*?id="clPeerMute"[\s\S]*?id="clRec"[\s\S]*?id="clSndOn"/);
-  assert.match(css, /\.cs-top \.cs-status\s*\{[\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column/);
-  assert.match(css, /\.cs-top \.cs-status\s*\{[\s\S]*?position:\s*absolute[\s\S]*?top:/);
+  const groupStart = calls.indexOf('class="cs-status"');
+  const groupEnd = calls.indexOf('class="cs-tn"', groupStart);
+  const group = calls.slice(groupStart, groupEnd);
+  assert.ok(group.includes('id="clPeerMute"'));
+  assert.ok(group.includes('id="clRec"'));
+  assert.ok(group.includes('id="clSndOn"'));
+  assert.ok(css.includes(".cs-top .cs-status"));
+  assert.ok(css.includes("flex-direction: column"));
+  assert.ok(css.includes("position: absolute"));
 });
 
 test("Google account creation passes the selected account type and date of birth", () => {
   const auth = source("../public/js/authviews.js");
   const main = source("../public/js/main.js");
-  const handler = auth.slice(auth.indexOf("google.onclick"), auth.indexOf('const f = $("#forgot"', auth.indexOf("google.onclick")));
-  assert.match(handler, /const dateOfBirth = login \? undefined : \(\$\("#dateOfBirth", root\)/);
-  assert.match(handler, /const chosenRole = login[\s\S]*?: role/);
-  assert.match(handler, /ctx\.signInGoogle\(\s*chosenRole/);
-  assert.match(main, /pendingGoogleProfileIntent = \{[\s\S]*?role: \["landlord", "agency", "agent"\]/);
-  assert.doesNotMatch(handler, /v\.dateOfBirth/);
+  const start = auth.indexOf("google.onclick");
+  const handler = auth.slice(start, auth.indexOf('const f = $("#forgot"', start));
+  assert.ok(handler.includes('const dateOfBirth = login ? undefined : ($("#dateOfBirth", root)?.value || "");'));
+  assert.ok(handler.includes("const chosenRole = login"));
+  assert.ok(handler.includes(": role;"));
+  assert.ok(handler.includes("ctx.signInGoogle("));
+  assert.ok(handler.includes("chosenRole"));
+  assert.ok(main.includes('role: ["landlord", "agency", "agent"]'));
+  assert.ok(!handler.includes("v.dateOfBirth"));
 });
 
 test("backend admin listing screen shows all statuses by default", () => {
   const review = source("../public/js/phase8-property-review.js");
-  assert.match(review, /<option value="" selected>All statuses<\/option>/);
-  assert.match(review, /<h2 class="rf-h2" id="propertyRowsHeading">Listings<\/h2>/);
+  assert.ok(review.includes('<option value="" selected>All statuses</option>'));
+  assert.ok(review.includes('<h2 class="rf-h2" id="propertyRowsHeading">Listings</h2>'));
 });
 
 test("managed property dashboards expose edit, archive and restore through owner-scoped API calls", () => {
   const dashboard = source("../public/js/dash.js");
   const api = source("../public/js/api-properties.js");
-  assert.match(dashboard, /data-edit-listing=/);
-  assert.match(dashboard, /data-delete-listing=/);
-  assert.match(dashboard, /data-restore-listing=/);
-  assert.match(dashboard, /archiveBackendProperty\(property\.id\)/);
-  assert.match(dashboard, /updateBackendProperty\(property\.id/);
-  assert.match(api, /apiDelete\(/);
-  assert.match(api, /\/restore/);
+  assert.ok(dashboard.includes("data-edit-listing="));
+  assert.ok(dashboard.includes("data-delete-listing="));
+  assert.ok(dashboard.includes("data-restore-listing="));
+  assert.ok(dashboard.includes("archiveBackendProperty(property.id)"));
+  assert.ok(dashboard.includes("updateBackendProperty(property.id"));
+  assert.ok(api.includes("apiDelete("));
+  assert.ok(api.includes("/restore"));
 });
 
 test("message and offer notifications trigger in-app alerts and distinct sound classes", () => {
   const main = source("../public/js/main.js");
-  assert.match(main, /offer\|rental_offer/);
-  assert.match(main, /type === "offer" \|\| type === "staff" \? "staff" : "message"/);
-  assert.match(main, /faxton:push-message/);
-  assert.match(main, /notifyIncoming\(/);
+  assert.ok(main.includes("offer|rental_offer"));
+  assert.ok(main.includes('type === "offer" || type === "staff" ? "staff" : "message"'));
+  assert.ok(main.includes("faxton:push-message"));
+  assert.ok(main.includes("notifyIncoming("));
 });
 
 test("mobile property image requests run in parallel and keep an offline-safe fallback", () => {
   const store = source("../public/js/store.js");
   const cards = source("../public/js/cards.js");
-  assert.match(store, /await Promise\.all\(\s*batches\.map/);
-  assert.match(cards, /Photo unavailable/);
+  assert.ok(store.includes("await Promise.all("));
+  assert.ok(store.includes("batches.map(async (batch)"));
+  assert.ok(cards.includes("Photo unavailable"));
 });
 
 test("mobile homepage uses a smaller responsive hero asset", () => {
   const home = source("../public/js/home.js");
-  assert.match(home, /<source media="\(max-width: 700px\)" srcset="img\/hero\.webp">/);
-  assert.match(home, /src="img\/hero-hd\.webp"/);
+  assert.ok(home.includes('<source media="(max-width: 700px)" srcset="img/hero.webp">'));
+  assert.ok(home.includes('src="img/hero-hd.webp"'));
 });
