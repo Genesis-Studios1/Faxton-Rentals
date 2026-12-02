@@ -27,7 +27,7 @@ test("app HTML does not contain executable inline scripts blocked by its CSP", (
 });
 
 test("splash asset handler is loaded and precached from the same origin", async () => {
-  assert.ok(appHtml.includes('<script src="js/splash-assets.js?v=2026-12-02.1"></script>'));
+  assert.ok(appHtml.includes('<script src="/js/splash-assets.js?v=2026-12-02.1"></script>'));
   assert.ok(sw.includes('const BUILD = "2026-12-02.1";'));
   assert.ok(ui.includes('export const BUILD = "2026-12-02.1";'));
   assert.ok(sw.includes('"js/splash-assets.js" + V'));
