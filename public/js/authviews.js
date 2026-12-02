@@ -158,7 +158,7 @@ export function authPage(ctx, mode) {
         xtra = $("#xtra", root);
       const gatherDetails = () => {
         const o = {};
-        $$("#xtraBody input, #xtraBody select", root).forEach((i) => (o[i.id] = i.value));
+        selectAll("#xtraBody input, #xtraBody select", root).forEach((i) => (o[i.id] = i.value));
         return o;
       };
       const paintRole = (restore) => {
@@ -176,7 +176,7 @@ export function authPage(ctx, mode) {
       const setRole = (r, { focus = false, silent = false } = {}) => {
         if (!login && xtra && !xtra.hidden) store[role] = gatherDetails();
         role = r;
-        $$("[data-role]", root).forEach((b) => {
+        selectAll("[data-role]", root).forEach((b) => {
           const on = b.dataset.role === r;
           b.setAttribute("aria-selected", on);
           b.tabIndex = on ? 0 : -1;
@@ -188,9 +188,9 @@ export function authPage(ctx, mode) {
           if (login) safeSet("loginRole", r);
           else keep();
         }
-        if (!login) $$("#xtraBody input", root).forEach(bindField);
+        if (!login) selectAll("#xtraBody input", root).forEach(bindField);
       };
-      $$("[data-role]", root).forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
+      selectAll("[data-role]", root).forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
       $("#roles", root).addEventListener("keydown", (e) => {
         const i = ROLES.indexOf(role),
           k = e.key;
@@ -322,16 +322,16 @@ export function authPage(ctx, mode) {
         const r = checkDetails(role, rawDetails());
         fieldError(root, id, r.all?.[id] || "");
       };
-      $$(".au-fields input, .au-fields select", root).forEach(bindField);
+      selectAll(".au-fields input, .au-fields select", root).forEach(bindField);
       form.addEventListener("input", keepSoon);
       form.addEventListener("change", keepSoon);
       addEventListener("pagehide", keep);
-      $$("a.au-link[href='#/terms'], a.au-link[href='#/privacy']", root).forEach((a) =>
+      selectAll("a.au-link[href='#/terms'], a.au-link[href='#/privacy']", root).forEach((a) =>
         a.addEventListener("click", keep)
       );
 
       // ----- password: show/hide, caps lock, strength -----
-      $$("[data-eye]", root).forEach(
+      selectAll("[data-eye]", root).forEach(
         (b) =>
           (b.onclick = () => {
             const i = $("#" + b.dataset.eye, root),
@@ -359,7 +359,7 @@ export function authPage(ctx, mode) {
           const s = strength(pw.value, { email: $("#email", root).value });
           meter.dataset.s = s.score;
           label.textContent = s.label ? `Password strength: ${s.label}` : "";
-          $$("li", req).forEach((li) => li.classList.toggle("ok", !!s.checks[li.dataset.k]));
+          selectAll("li", req).forEach((li) => li.classList.toggle("ok", !!s.checks[li.dataset.k]));
           req.classList.toggle("on", !!pw.value);
           hint.hidden = !!pw.value;
         };
@@ -459,13 +459,13 @@ export function authPage(ctx, mode) {
       setRole(role, { silent: true });
       if (!login && draft.country && $("#country", root)) $("#country", root).value = draft.country;
       if (!login && draft.city && $("#city", root)) $("#city", root).value = draft.city;
-      $$("#xtraBody input", root).forEach(bindField);
+      selectAll("#xtraBody input", root).forEach(bindField);
 
       // ----- sending -----
       const setBusy = (on, which) => {
         busy = on;
         form.setAttribute("aria-busy", on);
-        $$("button", form).forEach((b) => {
+        selectAll("button", form).forEach((b) => {
           if (b.id === "submit" || b.id === "google" || b.classList.contains("au-tab"))
             b.disabled = on;
         });
@@ -816,13 +816,13 @@ export function setupPage(ctx) {
         back = $("#obp-back", root);
       const progress = $("#obp-progress", root),
         fill = $("#obp-progress-fill", root);
-      const panelsEls = $$("[data-ob-panel]", root);
+      const panelsEls = selectAll("[data-ob-panel]", root);
       const say = (m) => {
         error.textContent = m || "";
       };
       const allValues = () => {
         const data = {};
-        $$("[name]", form).forEach((el) => {
+        selectAll("[name]", form).forEach((el) => {
           if (el.type === "checkbox") {
             data[el.name] ||= [];
             if (el.checked) data[el.name].push(el.value);
@@ -832,7 +832,7 @@ export function setupPage(ctx) {
       };
       const restore = () => {
         Object.entries(draft).forEach(([name, value]) => {
-          const els = $$("[name]", form).filter((el) => el.name === name);
+          const els = selectAll("[name]", form).filter((el) => el.name === name);
           els.forEach((el) => {
             if (el.type === "checkbox")
               el.checked = Array.isArray(value) && value.includes(el.value);
@@ -898,7 +898,7 @@ export function setupPage(ctx) {
         if (
           role === "agency" &&
           current === 2 &&
-          !$$('input[name="businessService"]:checked', active).length
+          !selectAll('input[name="businessService"]:checked', active).length
         ) {
           say("Select at least one service your business provides.");
           return false;
