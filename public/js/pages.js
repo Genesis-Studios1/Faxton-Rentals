@@ -285,7 +285,12 @@ export const paymentsPage = (ctx) => import("./paymentspage.js").then((m) => m.p
 // ============================ applications ============================
 export async function applicationsPage(ctx) {
   const [apps, listings] = await Promise.all([st.myApplications(ctx.S.user), st.getListings()]);
-  const items = [...loadDrafts(ctx.S.user).filter((d) => !apps.some((a) => a.listingId === d.listingId && !/withdr/i.test(a.status))), ...apps].map((a) => ({ ...a, l: listings.find((x) => x.id === a.listingId) })).filter((a) => a.l);
+  const items = [...loadDrafts(ctx.S.user).filter((d) => !apps.some((a) => a.listingId === d.listingId && !/withdr/i.test(a.status))), ...apps]
+    .map((a) => {
+      const liveListing = listings.find((x) => x.id === a.listingId);
+      return { ...a, l: liveListing || (a.draft ? null : applicationListingSnapshot(a)) };
+    })
+    .filter((a) => a.l);
   const key = (a) => (a.draft ? a.listingId + "_d" : a.id), inProg = (s) => /review|draft|awaiting/i.test(s), closedS = (s) => /withdr|reject|declin/i.test(s);
   let tab = "all", sel = items[0] ? key(items[0]) : null;
   const match = (a, t) => t === "all" || (t === "prog" && inProg(a.status)) || (t === "ok" && ACTIVE(a.status)) || (t === "closed" && closedS(a.status));
