@@ -830,6 +830,8 @@ export async function render() {
   wire();
   scrollTo(0, 0);
   view.mount?.(app, ctx);
+  document.documentElement.classList.add("ready");
+  document.dispatchEvent(new Event("app-ready"));
   if (S.user) {
     const appUid = S.user.uid;
     import("./apps.js")
@@ -887,15 +889,14 @@ export async function render() {
     });
 }
 const LEGAL_PATHS = ["/terms", "/privacy", "/license"];
-// Prompts and tours wait for the splash, and for the app lock to be opened (a dialog under the lock screen would block it).
+// Account prompts and tours start after the first app view is rendered and the app lock is cleared.
 const whenReady = (f) => {
   const run = () =>
     document.documentElement.classList.contains("locked")
-      ? document.addEventListener("applock-open", () => setTimeout(run, 900), { once: true })
+      ? document.addEventListener("applock-open", () => setTimeout(run, 0), { once: true })
       : f();
-  return document.documentElement.classList.contains("ready")
-    ? setTimeout(run, 900)
-    : document.addEventListener("splash-done", () => setTimeout(run, 1100), { once: true });
+  if (document.documentElement.classList.contains("ready")) return setTimeout(run, 0);
+  document.addEventListener("app-ready", run, { once: true });
 };
 function wire() {
   wireFooter();
@@ -2098,44 +2099,6 @@ new MutationObserver(() =>
     );
   })
 ).observe(app, { childList: true, subtree: true });
-
-// ---------- splash: plays once per session, dismisses when the app is ready ----------
-(function splash() {
-  const el = $("#splash"),
-    root = document.documentElement;
-  if (!el || root.classList.contains("no-splash")) return;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches,
-    started = performance.now(),
-    MIN = reduce ? 350 : 1500;
-  let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    try {
-      sessionStorage.setItem("splashed", "1");
-    } catch {}
-    el.classList.add("leave");
-    root.classList.add("ready");
-    document.dispatchEvent(new Event("splash-done"));
-    setTimeout(() => el.remove(), 1000);
-  };
-  const poll = setInterval(() => {
-    if (S.ready && el.classList.contains("assets-ready") && performance.now() - started >= MIN) {
-      clearInterval(poll);
-      finish();
-    }
-  }, 100);
-  el.addEventListener("click", () => {
-    if (S.ready) {
-      clearInterval(poll);
-      finish();
-    }
-  });
-  setTimeout(() => {
-    clearInterval(poll);
-    finish();
-  }, 9000); // never get stuck, even offline
-})();
 
 // ---------- installable app (PWA) ----------
 export let installPrompt = null;
