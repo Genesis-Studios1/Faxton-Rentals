@@ -1,5 +1,6 @@
 // Firestore remains the active store until backend staging and screen-level parity checks are complete.
 import { db } from "./firebase.js";
+import { isAtLeast18 } from "./age.js";
 import { moveIn as costOf } from "./area.js";
 import { apiConfigured } from "./api-client.js";
 import {
@@ -397,7 +398,22 @@ export const addViewing = async (user, l, when, slot, extra = {}) => {
     createdAt: serverTimestamp(),
   });
 };
+async function assertAdultRenter(user) {
+  let profile;
+  try {
+    const snapshot = await getDoc(doc(db, "users", user.uid));
+    profile = snapshot.exists() ? snapshot.data() : {};
+  } catch {
+    throw new Error("We could not verify your date of birth. Please try again.");
+  }
+  const dateOfBirth = profile.dateOfBirth || profile.tenantInfo?.dob || profile.homeownerInfo?.dob || profile.agentInfo?.dob;
+  if (!isAtLeast18(dateOfBirth)) {
+    throw new Error("You must be at least 18 years old to rent a property through Faxton Rentals.");
+  }
+}
+
 export const addApplication = async (user, l, moveIn, details = {}, extra = {}) => {
+  await assertAdultRenter(user);
   if (apiConfigured()) {
     const documents = [];
     if (details.idDoc)
