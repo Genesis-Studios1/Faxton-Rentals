@@ -15,10 +15,10 @@ export async function updateBackendSettings(changes, { signal } = {}) {
 }
 
 export async function setBackendAvatar(uploadId, { signal } = {}) {
-  if (uploadId !== null && !/^[0-9a-f-]{36}$/i.test(String(uploadId))) throw new TypeError("Invalid profile image upload identifier.");
+  if (uploadId !== null && !/^[0-9a-f-]{36}$/i.test(String(uploadId)))
+    throw new TypeError("Invalid profile image upload identifier.");
   return toProfileViewModel(await apiPut("/v1/me/profile/image", { uploadId }, { signal }));
 }
-
 
 export async function uploadBackendProfileImage(file, { signal } = {}) {
   if (!(file instanceof Blob)) throw new TypeError("Choose a profile image file to upload.");

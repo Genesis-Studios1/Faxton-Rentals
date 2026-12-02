@@ -10,11 +10,15 @@ export function toBackendOnboardingPayload(legacy = {}, user = {}) {
     role,
     displayName: String(legacy.name || user.displayName || "").trim() || undefined,
     phoneNumber: String(legacy.phone || agent.phone || agency.phone || "").trim() || undefined,
-    serviceArea: String(legacy.location || legacy.area || agent.areas || agency.city || "").trim() || undefined
+    serviceArea:
+      String(legacy.location || legacy.area || agent.areas || agency.city || "").trim() ||
+      undefined,
   };
   if (role === "agency") {
     if (!String(agency.business || "").trim()) {
-      throw new Error("Your agency profile needs its business name before account setup can finish.");
+      throw new Error(
+        "Your agency profile needs its business name before account setup can finish."
+      );
     }
     payload.agencyProfile = {
       businessName: String(agency.business).trim(),
@@ -23,7 +27,8 @@ export function toBackendOnboardingPayload(legacy = {}, user = {}) {
       supportEmail: String(agency.supportEmail || "").trim() || null,
       supportPhone: String(agency.phone || "").trim() || null,
       officeAddress: String(agency.address || "").trim() || null,
-      serviceLocation: [agency.city, agency.state, agency.country].filter(Boolean).join(", ") || null
+      serviceLocation:
+        [agency.city, agency.state, agency.country].filter(Boolean).join(", ") || null,
     };
   }
   return payload;

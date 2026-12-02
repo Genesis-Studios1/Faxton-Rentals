@@ -1,4 +1,3 @@
-
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import {
@@ -18,10 +17,7 @@ const env = await initializeTestEnvironment({
   firestore: {
     host: "127.0.0.1",
     port: 8089,
-    rules: readFileSync(
-      new URL("../../firestore.rules", import.meta.url),
-      "utf8"
-    ),
+    rules: readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8"),
   },
 });
 
@@ -53,10 +49,7 @@ const check = async (name, operation, expected = true) => {
     console.log("DETAIL:", name, error.code, error.message);
   }
 
-  console.log(
-    succeeded === expected ? "PASS" : "FAIL",
-    name
-  );
+  console.log(succeeded === expected ? "PASS" : "FAIL", name);
 };
 
 const visitor = env.unauthenticatedContext().firestore();
@@ -145,15 +138,9 @@ await check(
   false
 );
 
-await check(
-  "admin can read a waitlist entry",
-  getDoc(doc(admin, "waitlist/seed-entry"))
-);
+await check("admin can read a waitlist entry", getDoc(doc(admin, "waitlist/seed-entry")));
 
-await check(
-  "owner can read a waitlist entry",
-  getDoc(doc(owner, "waitlist/seed-entry"))
-);
+await check("owner can read a waitlist entry", getDoc(doc(owner, "waitlist/seed-entry")));
 
 await check(
   "admin cannot update a waitlist entry",
@@ -177,10 +164,7 @@ await check(
   false
 );
 
-await check(
-  "admin can list waitlist entries",
-  getDocs(collection(admin, "waitlist"))
-);
+await check("admin can list waitlist entries", getDocs(collection(admin, "waitlist")));
 
 await check(
   "ordinary user cannot list waitlist entries",

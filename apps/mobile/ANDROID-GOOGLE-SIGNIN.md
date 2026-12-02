@@ -23,7 +23,7 @@ Before building, generate a replacement keystore and configure `ANDROID_KEYSTORE
    fingerprint** again and paste the matching **SHA-256**. (If there is no Android app, click **Add app** > Android, package name `com.faxton.rentals`.)
 2. **Firebase console** > **Authentication** > **Sign-in method** > **Google**: make sure it is **Enabled** and a **Project support email** is chosen.
 3. **Google Cloud console** (console.cloud.google.com, same project) > **APIs & Services** > **OAuth consent screen** (newer UI: **Google Auth
-   Platform** > **Audience**). Set **Publishing status** to **In production** (click **Publish app**). If it says *Testing*, only the test users you list
+   Platform** > **Audience**). Set **Publishing status** to **In production** (click **Publish app**). If it says _Testing_, only the test users you list
    can sign in and everyone else gets an error. User type **External**. Fill in app name, support email, developer contact email. Add a custom
    domain under **Authorised domains** only if you use one; `firebaseapp.com` is already covered. Google/email/profile need no review.
 4. **Check the Android client exists**: Google Cloud > **APIs & Services** > **Credentials**. After step 1 you should see "Android client for
@@ -32,7 +32,7 @@ Before building, generate a replacement keystore and configure `ANDROID_KEYSTORE
    it must contain an `oauth_client` entry with `client_type: 1` whose `certificate_hash` matches the replacement keystore SHA-1 (lowercase, without colons).
    Replace `apps/mobile/google-services.json` in the repository with it and commit.
 6. **Build**: GitHub > **Actions** > **Build and release apps** > **Run workflow**, version for example `1.0.1`. Open the **android** job > **Summary**:
-   the table must say *Android OAuth client with this SHA-1 in google-services.json: **yes***. If it says *no*, repeat steps 1 and 5.
+   the table must say \*Android OAuth client with this SHA-1 in google-services.json: **yes\***. If it says _no_, repeat steps 1 and 5.
 7. **Install**: on the phone **uninstall any existing sideloaded Faxton Rentals build signed with the compromised certificate**, then install `Faxton-Rentals-Android.apk` from the Release. Android will not accept an in-place update signed by a different certificate. The phone needs a Google account (Settings > Accounts) and an up-to-date Google Play services.
 8. **Test** Sign in with Google. If something fails the message ends with a code; see the table below.
 
@@ -46,7 +46,16 @@ Before building, generate a replacement keystore and configure `ANDROID_KEYSTORE
     `https://faxton-rentals.web.app/.well-known/assetlinks.json` with this content (use the SHA-256 of whichever key signs the app, with Play App
     Signing that is the Play one). Firebase Hosting currently ignores dot-folders (`"**/.*"` in firebase.json), so that rule has to be narrowed first.
     ```json
-    [{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.faxton.rentals","sha256_cert_fingerprints":["REPLACE_WITH_NEW_SIGNING_CERTIFICATE_SHA256"]}}]
+    [
+      {
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+          "namespace": "android_app",
+          "package_name": "com.faxton.rentals",
+          "sha256_cert_fingerprints": ["REPLACE_WITH_NEW_SIGNING_CERTIFICATE_SHA256"]
+        }
+      }
+    ]
     ```
 
 ### iPhone (separate; email sign-in works today)
@@ -59,15 +68,15 @@ Before building, generate a replacement keystore and configure `ANDROID_KEYSTORE
 
 ## Codes shown to people (and what they mean)
 
-| Code | Meaning | Fix |
-|---|---|---|
-| G-DEV/10 or G-DEV/28444 | Google does not recognise this app build | Steps 1, 5, 6, 7. Compare the APK's SHA-1 with Firebase. |
-| G-NOCRED | No Google account on the phone, or Play services too old | Add a Google account, update Play services. If an account exists, treat like G-DEV. |
-| G-NET | Phone cannot reach Google | Check internet. |
-| G-FAIL/12500 | Google refused (often consent screen not complete) | Step 3. |
-| G-AUD | Token is for a different OAuth client | `google-services.json` from another project; redo step 5. |
-| G-PLAY | Google Play services missing/outdated | Update from Play Store. |
-| G-PLUGIN, G-TOKEN | App build is missing the sign-in plugin / Google sent nothing | Rebuild and reinstall. |
-| G-IOS | iPhone build without GoogleService-Info.plist | Step 11. |
+| Code                    | Meaning                                                       | Fix                                                                                 |
+| ----------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| G-DEV/10 or G-DEV/28444 | Google does not recognise this app build                      | Steps 1, 5, 6, 7. Compare the APK's SHA-1 with Firebase.                            |
+| G-NOCRED                | No Google account on the phone, or Play services too old      | Add a Google account, update Play services. If an account exists, treat like G-DEV. |
+| G-NET                   | Phone cannot reach Google                                     | Check internet.                                                                     |
+| G-FAIL/12500            | Google refused (often consent screen not complete)            | Step 3.                                                                             |
+| G-AUD                   | Token is for a different OAuth client                         | `google-services.json` from another project; redo step 5.                           |
+| G-PLAY                  | Google Play services missing/outdated                         | Update from Play Store.                                                             |
+| G-PLUGIN, G-TOKEN       | App build is missing the sign-in plugin / Google sent nothing | Rebuild and reinstall.                                                              |
+| G-IOS                   | iPhone build without GoogleService-Info.plist                 | Step 11.                                                                            |
 
 To read the raw error on a phone: connect it, enable USB debugging, run `adb logcat | grep -i -E "FirebaseAuthentication|Credential"`.
