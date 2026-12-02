@@ -618,17 +618,24 @@ export function authPage(ctx, mode) {
       };
       google.onclick = async () => {
         if (busy) return;
-        // On the sign-up page the chosen account type, its details and where the person lives all travel with the Google account.
+        // Google registration uses the selected role and its own form values; it does not share
+        // the email/password submit handler's local FormData variable.
         if (!login && !validateSignup({ google: true })) return;
+        const dateOfBirth = login ? undefined : ($("#dateOfBirth", root)?.value || "");
+        const chosenRole = login
+          ? (["landlord", "agent", "agency"].includes(role) ? role : "renter")
+          : role;
+        const accountDetails = login
+          ? undefined
+          : (Object.keys(store[role] || {}).length ? store[role] : gatherDetails());
         run(
-          () =>
-            ctx.signInGoogle(
-              login ? (role === "landlord" ? "landlord" : "renter") : role,
-              null,
-              null,
-              photo || undefined,
-              v.dateOfBirth
-            ),
+          () => ctx.signInGoogle(
+            chosenRole,
+            accountDetails,
+            null,
+            photo || undefined,
+            dateOfBirth
+          ),
           "google"
         );
       };
