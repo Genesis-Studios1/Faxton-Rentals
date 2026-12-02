@@ -598,6 +598,7 @@ export function tenantsPage(ctx, tab = "") {
       const tenantStatus = (t) => {
         const status = t.status || "executed";
         if (status === "executed") return chip("ok", "Executed");
+        if (status === "awaiting_agreement") return chip("warn", "Agreement pending");
         if (status === "awaiting_signatures") return chip("warn", "Awaiting signatures");
         if (status === "draft") return chip("mute", "Draft");
         return chip("bad", status.replaceAll("_", " "));
@@ -610,6 +611,7 @@ export function tenantsPage(ctx, tab = "") {
         tabs: [
           { k: "all", label: "All" },
           { k: "executed", label: "Executed", test: (t) => (t.status || "executed") === "executed" },
+          { k: "approved", label: "Agreement pending", test: (t) => t.status === "awaiting_agreement" },
           { k: "pending", label: "Awaiting signatures", test: (t) => t.status === "awaiting_signatures" },
           { k: "draft", label: "Draft", test: (t) => t.status === "draft" },
         ],
@@ -729,7 +731,7 @@ export function tenantsPage(ctx, tab = "") {
         ]).then(([rows, applications]) => {
           if (!alive) return;
           const byApplication = new Map(applications.map((application) => [application.id, application]));
-          D.tns = rows.map(toTenancyAgreementViewModel).filter(Boolean).map((agreement) => {
+          const agreements = rows.map(toTenancyAgreementViewModel).filter(Boolean).map((agreement) => {
             const application = byApplication.get(agreement.applicationId);
             const start = parse(agreement.moveInDate);
             const end = start ? new Date(start) : null;
@@ -759,6 +761,30 @@ export function tenantsPage(ctx, tab = "") {
               createdAt: agreement.executedAt || agreement.sentForSignatureAt || new Date().toISOString(),
             };
           });
+          const agreementApplications = new Set(agreements.map((agreement) => agreement.applicationId));
+          const approvedApplications = applications
+            .filter((application) => application.status === "Approved" && !agreementApplications.has(application.id))
+            .map((application) => ({
+              id: `application-${application.id}`,
+              applicationId: application.id,
+              uid: application.uid,
+              ownerUid: application.ownerUid || me,
+              name: application.name || "Renter",
+              ownerName: application.l?.agent?.name || "Property manager",
+              title: application.title || "Rental property",
+              area: application.area || application.l?.area || "",
+              image: application.image || application.l?.thumb || "",
+              listingId: application.listingId || "",
+              rent: application.agreedRentAmount ?? application.rent ?? application.l?.price ?? 0,
+              rentPeriod: application.rentPeriod || application.l?.pricePeriod || "yearly",
+              deposit: application.l?.deposit || 0,
+              currency: application.currency || "NGN",
+              startDate: application.moveIn || "",
+              endDate: "",
+              status: "awaiting_agreement",
+              createdAt: application.updatedAt || application.createdAt || new Date().toISOString(),
+            }));
+          D.tns = [...approvedApplications, ...agreements];
           have.tns = true;
           draw();
         }).catch((error) => {
