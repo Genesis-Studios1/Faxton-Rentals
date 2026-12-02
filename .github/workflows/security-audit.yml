@@ -43,7 +43,7 @@ jobs:
         working-directory: tests/rules
         run: npm audit --audit-level=high
       - name: Run app regression tests
-        run: node --experimental-default-type=module --test tests/*.test.mjs
+        run: node --experimental-default-type=module --test --test-concurrency=1 tests/*.test.mjs
       - name: Run Firestore security-rule tests
         run: npm run test:rules
       - name: Parse browser JavaScript modules
