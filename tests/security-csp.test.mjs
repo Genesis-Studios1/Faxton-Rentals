@@ -6,6 +6,7 @@ const appHtml = await readFile(new URL("../public/app/index.html", import.meta.u
 const hosting = JSON.parse(await readFile(new URL("../firebase.json", import.meta.url), "utf8"));
 const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 const ui = await readFile(new URL("../public/js/ui.js", import.meta.url), "utf8");
+const main = await readFile(new URL("../public/js/main.js", import.meta.url), "utf8");
 const csp = hosting.hosting.headers
   .flatMap((entry) => entry.headers ?? [])
   .find((header) => header.key === "Content-Security-Policy")?.value ?? "";
@@ -26,11 +27,15 @@ test("app HTML does not contain executable inline scripts blocked by its CSP", (
   assert.ok(!scriptPolicy.includes("'unsafe-inline'"));
 });
 
-test("splash asset handler is loaded and precached from the same origin", async () => {
-  assert.ok(appHtml.includes('<script src="/js/splash-assets.js?v=2026-12-02.1"></script>'));
-  assert.ok(sw.includes('const BUILD = "2026-12-02.1";'));
-  assert.ok(ui.includes('export const BUILD = "2026-12-02.1";'));
-  assert.ok(sw.includes('"js/splash-assets.js" + V'));
-  const script = await readFile(new URL("../public/js/splash-assets.js", import.meta.url), "utf8");
-  assert.ok(script.includes("assets-ready"));
+test("the branded app splash markup, script and cached images are fully removed", () => {
+  assert.ok(appHtml.includes('<div id="app"></div>'));
+  assert.ok(!appHtml.includes('id="splash"'));
+  assert.ok(!appHtml.includes("splash-assets.js"));
+  assert.ok(!appHtml.includes("img/splash-"));
+  assert.ok(!sw.includes("splash-assets.js"));
+  assert.ok(!sw.includes("img/splash-"));
+  assert.ok(main.includes('document.dispatchEvent(new Event("app-ready"))'));
+  assert.ok(sw.includes('const BUILD = "2026-12-02.2";'));
+  assert.ok(ui.includes('export const BUILD = "2026-12-02.2";'));
+  assert.match(appHtml, /\?v=2026-12-02\.2/);
 });
