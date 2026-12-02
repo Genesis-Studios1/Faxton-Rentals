@@ -8,6 +8,7 @@ export function toBackendOnboardingPayload(legacy = {}, user = {}) {
   const agency = legacy.agency || {};
   const payload = {
     role,
+    dateOfBirth: String(legacy.dateOfBirth || legacy.tenantInfo?.dob || legacy.homeownerInfo?.dob || legacy.agentInfo?.dob || "").trim() || undefined,
     displayName: String(legacy.name || user.displayName || "").trim() || undefined,
     phoneNumber: String(legacy.phone || agent.phone || agency.phone || "").trim() || undefined,
     serviceArea:
