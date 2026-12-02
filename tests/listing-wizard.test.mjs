@@ -9,6 +9,7 @@ const maintenance = await readFile(new URL("../public/js/myhome.js", import.meta
 const admin = await readFile(new URL("../public/js/admin2.js", import.meta.url), "utf8");
 const flowCss = await readFile(new URL("../public/css/flow.css", import.meta.url), "utf8");
 const adminCss = await readFile(new URL("../public/css/admin.css", import.meta.url), "utf8");
+const adminCss = await readFile(new URL("../public/css/admin.css", import.meta.url), "utf8");
 
 test("property creation is a six-stage guided listing flow", () => {
   for (const label of ["Basics", "Location", "Details", "Pricing", "Photos", "Review"]) {
@@ -33,6 +34,16 @@ test("home shows a retry state when the listings service fails", () => {
   assert.ok(home.includes("if (all?.failed)"));
   assert.ok(home.includes('title: "Homes are temporarily unavailable"'));
   assert.ok(home.includes('actions: [["#/", "Try again", true]]'));
+});
+
+test("owner listing media uses accessible drag-and-drop zones and keeps media validation", () => {
+  assert.ok(dash.includes('id="npPhotoDrop"'));
+  assert.ok(dash.includes('id="npVideoDrop"'));
+  assert.ok(dash.includes('wireFileDrop("#npPhotoDrop"'));
+  assert.ok(dash.includes('wireFileDrop("#npVideoDrop"'));
+  assert.ok(dash.includes("mediaCore.validateListingMedia("));
+  assert.ok(dash.includes("await uploadBackendPropertyImage(backendListing.id, file)"));
+  assert.ok(adminCss.includes(".np-drop-zone.is-dragging"));
 });
 
 test("private document uploads use the guided accessible dropzone and keep the save path", () => {
