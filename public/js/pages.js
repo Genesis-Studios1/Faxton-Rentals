@@ -3,6 +3,7 @@
 import { $, $$, esc, naira, icon, toast, modal, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
 import { apiConfigured } from "./api-client.js";
+import { toTenancyAgreementViewModel } from "./api-tenancy-mapper.js";
 import { loadApplicationDocuments, loadApplicationHistory } from "./application-tools.js";
 import * as AREA from "./area.js";
 import * as VS from "./viewsafe.js";
@@ -959,10 +960,54 @@ const dlong = (d) =>
 const dshort = (d) =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 async function tenancy(ctx) {
-  const [apps, listings] = await Promise.all([st.myApplications(ctx.S.user), st.getListings()]);
-  const act = apps.find((a) => ACTIVE(a.status)) || null,
-    l = (act && listings.find((x) => x.id === act.listingId)) || null;
-  return { apps, listings, act, l };
+  const apps = await st.myApplications(ctx.S.user);
+  const listings = await st.getListings();
+
+  if (apiConfigured()) {
+    const rawAgreements = await st.myTenancyAgreements();
+    const agreement = rawAgreements.map(toTenancyAgreementViewModel).find((item) => item?.status === "executed") || null;
+    const act = agreement ? apps.find((item) => item.id === agreement.applicationId) || null : null;
+    const liveListing = act ? listings.find((item) => item.id === act.listingId) : null;
+    const image = act?.image || "";
+    const l = agreement ? liveListing || {
+      id: act?.listingId || "",
+      title: agreement.propertyTitle || act?.title || "Rental property",
+      area: act?.area || "",
+      city: "",
+      images: image ? [image] : [],
+      thumb: image,
+      price: agreement.rentAmount,
+      service: 0,
+      deposit: agreement.depositAmount,
+      agent: { id: agreement.landlordUserId || "", name: agreement.landlordName || "Your landlord" }
+    } : null;
+    const moveIn = agreement?.moveInDate || act?.moveIn || "";
+    const start = moveIn ? new Date(`${String(moveIn).slice(0, 10)}T00:00:00`) : null;
+    if (start && Number.isNaN(start.getTime())) start = null;
+    const end = start ? new Date(start) : null;
+    if (end) {
+      end.setMonth(end.getMonth() + (agreement.leaseMonths || 12));
+      end.setDate(end.getDate() - 1);
+    }
+    const tenant = agreement ? { agreement, start, end, rent: agreement.rentAmount } : null;
+    return { apps, listings, act, l, tenant };
+  }
+
+  const act = apps.find((a) => ACTIVE(a.status)) || null;
+  const image = act?.image || "";
+  const l = act ? listings.find((item) => item.id === act.listingId) || {
+    id: act.listingId,
+    title: act.title || "Rental property",
+    area: act.area || "",
+    city: act.city || "",
+    images: image ? [image] : [],
+    thumb: image,
+    price: Number(act.rent || 0),
+    service: Number(act.service || 0),
+    deposit: Number(act.deposit || 0),
+    agent: act.agent || { name: "Your landlord" }
+  } : null;
+  return { apps, listings, act, l, tenant: null };
 }
 
 // ============================ payments ============================
@@ -1208,8 +1253,11 @@ export async function rentalPage(ctx) {
       html: '<div class="rf" style="max-width:760px;margin:0 auto;padding:24px 16px"><h1 class="rf-h1">My rentals is for renter accounts</h1><p class="rf-sub">Open the support console if you need staff assistance.</p><a class="btn primary" href="#/admin/support">Open support console</a></div>',
     };
   }
-  const { apps, act, l } = await tenancy(ctx),
-    [ds, de] = (act && addYear(act.moveIn)) || [],
+  const { apps, act, l, tenant } = await tenancy(ctx),
+    [ds, de] = tenant ? [tenant.start, tenant.end] : (act && addYear(act.moveIn)) || [],
+    annualRent = tenant?.rent ?? act?.agreedRentAmount ?? act?.rent ?? l?.price ?? 0,
+    serviceCharge = Number(l?.service || 0),
+    refundableDeposit = tenant?.agreement?.depositAmount ?? Number(l?.deposit || 0),
     [docs, proofs] = await Promise.all([st.myDocs(ctx.S.user), PAY.myProofs(ctx.S.user.uid)]);
   const first = (ctx.S.user.displayName || "").split(" ")[0],
     paid = proofs.filter((p) => p.status === "Confirmed").reduce((s, p) => s + (+p.amount || 0), 0),
@@ -1250,7 +1298,7 @@ export async function rentalPage(ctx) {
   const hero =
     act && l
       ? `<section class="rf-card rf-hero"><img src="${esc(l.images?.[0] || l.thumb || "")}" alt=""><div class="rf-hero-in"><span class="rf-pill ok"><i></i>Active tenancy</span><h2>${esc(l.title)}</h2><p class="rf-loc">${icon("pin", 16)} ${esc(locOf(l))}</p>
-      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>Annual rent</small><b>${naira(act.rent || l.price)}</b></div><div><small>Service charge</small><b>${naira(l.service)} / year</b></div><div><small>Refundable deposit</small><b>${naira(l.deposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
+      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>Annual rent</small><b>${naira(annualRent)} / year</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
       : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: "Once an application is approved, your tenancy, payments and documents appear here.", action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
   const a0 = l?.agent || null;
   const checklist = act
