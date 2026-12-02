@@ -967,6 +967,7 @@ async function tenancy(ctx) {
   const executedAgreement = agreements.find((agreement) => agreement.status === "executed");
   const act =
     (executedAgreement && apps.find((application) => application.id === executedAgreement.applicationId)) ||
+    apps.find((application) => application.acceptedOfferId && application.rentalState === "reserved") ||
     apps.find((application) => ACTIVE(application.status)) ||
     null;
   // The public listings endpoint intentionally omits reserved/rented properties.
