@@ -27,19 +27,24 @@ const errorText = (error) => String(error?.message || "Something went wrong. Ple
 const money = (amount, currency, period) => {
   const value = Number(amount);
   if (!Number.isFinite(value)) return "Price not set";
+  const periodLabel = ({
+    yearly: "year",
+    annual: "year",
+    monthly: "month",
+    weekly: "week",
+    daily: "day",
+    per_year: "year",
+    per_month: "month",
+  })[String(period || "").toLowerCase()] || String(period || "").replaceAll("_", " ");
+  const suffix = periodLabel ? ` / ${periodLabel}` : "";
   try {
-    return (
-      new Intl.NumberFormat("en-NG", {
-        style: "currency",
-        currency: currency || "NGN",
-        maximumFractionDigits: 0,
-      }).format(value) + (period ? ` / ${period.replaceAll("_", " ")}` : "")
-    );
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: currency || "NGN",
+      maximumFractionDigits: 0,
+    }).format(value) + suffix;
   } catch {
-    return (
-      `${currency || "NGN"} ${value.toLocaleString("en-NG")}` +
-      (period ? ` / ${period.replaceAll("_", " ")}` : "")
-    );
+    return `${currency || "NGN"} ${value.toLocaleString("en-NG")}${suffix}`;
   }
 };
 
@@ -63,7 +68,7 @@ export function propertyReviewPage(ctx) {
         <form id="propertyFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
           <label style="display:grid;gap:6px">Listing status
             <select class="ax-input" name="status">
-              <option value="pending_review" selected>Pending review</option><option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="paused">Paused</option><option value="archived">Archived</option>
+              <option value="" selected>All statuses</option><option value="pending_review">Pending review</option><option value="draft">Draft</option><option value="published">Published</option><option value="paused">Paused</option><option value="archived">Archived</option>
             </select>
           </label>
           <button class="btn primary" type="submit">Apply filter</button>
@@ -71,7 +76,7 @@ export function propertyReviewPage(ctx) {
         </form>
       </section>
       <section aria-labelledby="propertyRowsHeading">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 class="rf-h2" id="propertyRowsHeading">Listings awaiting review</h2><span class="rf-muted" id="propertyPageLabel"></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 class="rf-h2" id="propertyRowsHeading">All listings</h2><span class="rf-muted" id="propertyPageLabel"></span></div>
         <div id="propertyRows" aria-live="polite"><article class="rf-card" style="padding:16px">Loading listings…</article></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin:12px 0"><button class="btn" id="propertyPrev" type="button" disabled>Previous</button><button class="btn" id="propertyNext" type="button" disabled>Next</button></div>
       </section>
