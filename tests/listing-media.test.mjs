@@ -42,7 +42,7 @@ test("listing media rejects unsupported formats and oversized files", () => {
   assert.match(validateListingMedia([], [file("video/avi", 100)]), /MP4 or WebM/);
   assert.match(
     validateListingMedia([], [file("video/mp4", LISTING_MEDIA_LIMITS.videoBytes + 1)]),
-    /250 MB/
+    /25 MB/
   );
 });
 
@@ -102,8 +102,10 @@ test("property uploads fail closed while Firebase Storage is not configured", as
   );
 });
 
-test("property videos must be strictly longer than 90 seconds", () => {
-  assert.match(validatePropertyVideoDuration(90), /longer than 1 minute 30 seconds/);
-  assert.equal(validatePropertyVideoDuration(90.01), "");
-  assert.match(validatePropertyVideoDuration(Number.NaN), /longer than 1 minute 30 seconds/);
+test("property videos must be no longer than 90 seconds", () => {
+  assert.equal(validatePropertyVideoDuration(90), "");
+  assert.equal(validatePropertyVideoDuration(89.99), "");
+  assert.match(validatePropertyVideoDuration(90.01), /90 seconds or shorter/);
+  assert.match(validatePropertyVideoDuration(0), /90 seconds or shorter/);
+  assert.match(validatePropertyVideoDuration(Number.NaN), /90 seconds or shorter/);
 });
