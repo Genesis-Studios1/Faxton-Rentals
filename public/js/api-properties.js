@@ -5,6 +5,7 @@ import {
   toPropertyVideoViewModel,
   toBackendPropertyPayload,
 } from "./api-property-mapper.js";
+import { LISTING_MEDIA_LIMITS, readPropertyVideoDuration, validatePropertyVideoDuration } from "./listing-media-core.js";
 export { toListingViewModel, toBackendPropertyPayload } from "./api-property-mapper.js";
 
 export async function listMyBackendProperties({ signal } = {}) {
@@ -118,8 +119,10 @@ export async function uploadBackendPropertyVideo(propertyId, file, { signal } = 
     throw new TypeError("Invalid property identifier.");
   if (!(file instanceof Blob) || !["video/mp4", "video/webm"].includes(file.type))
     throw new TypeError("Choose an MP4 or WebM video file.");
-  if (file.size < 1 || file.size > 250 * 1024 * 1024)
-    throw new TypeError("Property videos must be 250 MB or smaller.");
+  if (file.size < 1 || file.size > LISTING_MEDIA_LIMITS.videoBytes)
+    throw new TypeError("Property videos must be 25 MB or smaller.");
+  const durationError = validatePropertyVideoDuration(await readPropertyVideoDuration(file));
+  if (durationError) throw new TypeError(durationError);
   const form = new FormData();
   form.append("file", file, file.name || "property-video");
   return apiPost(`/v1/me/properties/${encodeURIComponent(propertyId)}/videos`, form, { signal });
