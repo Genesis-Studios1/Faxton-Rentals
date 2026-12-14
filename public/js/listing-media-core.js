@@ -3,7 +3,7 @@ export const LISTING_MEDIA_LIMITS = Object.freeze({
   photos: 30,
   videos: 1,
   imageBytes: 10 * 1024 * 1024,
-  videoBytes: 250 * 1024 * 1024,
+  videoBytes: 25 * 1024 * 1024,
 });
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -31,15 +31,15 @@ export function validateListingMedia(
   for (const file of videos) {
     if (!VIDEO_TYPES.has(file.type)) return "Videos must be MP4 or WebM files.";
     if (file.size > LISTING_MEDIA_LIMITS.videoBytes)
-      return "The property video must be 250 MB or smaller.";
+      return "The property video must be 25 MB or smaller.";
   }
   return "";
 }
 
 export function validatePropertyVideoDuration(seconds) {
-  return Number.isFinite(seconds) && seconds > 90
+  return Number.isFinite(seconds) && seconds > 0 && seconds <= 90
     ? ""
-    : "The property video must be longer than 1 minute 30 seconds.";
+    : "The property video must be 90 seconds or shorter.";
 }
 
 export function readPropertyVideoDuration(file) {
