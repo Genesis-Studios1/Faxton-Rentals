@@ -3,6 +3,7 @@
 // ids #f #err #email #password #name #terms #remember #forgot #google #avBtn #avFile, [data-role] tabs, the signupDraft in sessionStorage.
 import { $, esc, icon, logoMark } from "./ui.js";
 import { GOOGLE, EMAIL_RE, authErr, strength, fieldHtml, fieldError } from "./authkit.js";
+import { isAtLeast18 } from "./age.js";
 import {
   ROLE_INFO,
   detailsFields,
@@ -231,6 +232,7 @@ export function authPage(ctx, mode) {
           JSON.stringify({
             name: v("name"),
             email: v("email"),
+            dateOfBirth: v("dateOfBirth"),
             role,
             terms: !!$("#terms", root)?.checked,
             country: v("country"),
@@ -256,6 +258,7 @@ export function authPage(ctx, mode) {
             : !EMAIL_RE.test(v.trim())
               ? "That email address doesn’t look right. Check it for typos."
               : "",
+        dateOfBirth: (v) => (isAtLeast18(v) ? "" : "You must be at least 18 years old to create an account."),
         password: (v) =>
           login
             ? v
@@ -563,6 +566,7 @@ export function authPage(ctx, mode) {
             if (one(id)) bad.push(id);
           };
         if (!g) ["name", "email", "password"].forEach(chk);
+        chk("dateOfBirth");
         if (!g) {
           const terms = $("#terms", root),
             termsError = $("#terms-e", root);
@@ -578,7 +582,7 @@ export function authPage(ctx, mode) {
               ? "A few things need another look. We’ve marked them below."
               : "One thing needs another look. We’ve marked it below."
           );
-          const id = ["name", "email", "password", "terms"].find((x) => bad.includes(x)),
+          const id = ["name", "email", "dateOfBirth", "password", "terms"].find((x) => bad.includes(x)),
             input = $("#" + id, root);
           input?.focus();
           input?.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -605,7 +609,7 @@ export function authPage(ctx, mode) {
           return run(() => ctx.signIn(v.email.trim(), v.password, $("#remember", root).checked));
         }
         if (!validateSignup()) return;
-        run(() => ctx.signUp(v.name.trim(), v.email.trim(), v.password, role, null, photo, null));
+        run(() => ctx.signUp(v.name.trim(), v.email.trim(), v.password, role, null, photo, null, v.dateOfBirth));
       };
       google.onclick = async () => {
         if (busy) return;
@@ -617,7 +621,8 @@ export function authPage(ctx, mode) {
               login ? (role === "landlord" ? "landlord" : "renter") : role,
               null,
               null,
-              photo || undefined
+              photo || undefined,
+              $("#dateOfBirth", root)?.value || ""
             ),
           "google"
         );
