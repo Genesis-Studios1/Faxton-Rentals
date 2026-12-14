@@ -58,6 +58,7 @@ import { resFields } from "./loc.js";
 import { apiConfigured } from "./api-client.js";
 import { submitBackendOnboarding } from "./api-onboarding.js";
 import { toBackendOnboardingPayload } from "./api-onboarding-mapper.js";
+import { isAtLeast18 } from "./age.js";
 import "./lightbox.js";
 import { siteFooter, wireFooter } from "./footer.js";
 import { syncPublic } from "./store.js";
@@ -962,11 +963,30 @@ async function ensureProfile(u, extra = {}) {
     const ref = doc(db, "users", u.uid);
     const result = await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
-      if (snap.exists()) return { profile: snap.data(), created: false };
+      if (snap.exists()) {
+        const profile = snap.data();
+        if (intent.dateOfBirth && !isAtLeast18(intent.dateOfBirth)) {
+          throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
+        }
+        if (!profile.dateOfBirth && intent.dateOfBirth) {
+          tx.update(ref, {
+            dateOfBirth: intent.dateOfBirth,
+            dateOfBirthAt: new Date(intent.dateOfBirth + "T00:00:00.000Z"),
+          });
+          profile.dateOfBirth = intent.dateOfBirth;
+          profile.dateOfBirthAt = new Date(intent.dateOfBirth + "T00:00:00.000Z");
+        }
+        return { profile, created: false };
+      }
+      if (!isAtLeast18(intent.dateOfBirth)) {
+        throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
+      }
       const role = intent.role || "renter";
       const d = {
         name: u.displayName || intent.name || "",
         email: u.email,
+        dateOfBirth: intent.dateOfBirth,
+        dateOfBirthAt: new Date(intent.dateOfBirth + "T00:00:00.000Z"),
         saved: [],
         createdAt: serverTimestamp(),
         onboarding: { completed: false },
@@ -1061,13 +1081,17 @@ async function signIn(email, pw, remember = true) {
   return p?.role || "renter";
 }
 let pendingSignupProfileIntent = null;
-async function signUp(name, email, pw, role, details, photo, residence) {
+async function signUp(name, email, pw, role, details, photo, residence, dateOfBirth) {
+  if (!isAtLeast18(dateOfBirth)) {
+    throw Object.assign(new Error("You must be at least 18 years old to create a Faxton Rentals account."), { code: "app/age-restricted" });
+  }
   pendingSignupProfileIntent = {
     name,
     role: ["agent", "landlord", "agency"].includes(role) ? role : "renter",
     details,
     photo,
     residence,
+    dateOfBirth,
   };
   let c;
   try {
@@ -1574,13 +1598,14 @@ async function nativeGoogleToken() {
   return { idToken, accessToken: r.credential.accessToken };
 }
 let pendingGoogleProfileIntent = null;
-async function signInGoogle(chosen = "renter", details, residence, photo) {
+async function signInGoogle(chosen = "renter", details, residence, photo, dateOfBirth) {
   // Share the selected role with the auth-state listener while Firebase finishes signing in.
   pendingGoogleProfileIntent = {
     role: ["landlord", "agency", "agent"].includes(chosen) ? chosen : "renter",
     details,
     residence,
     photo,
+    dateOfBirth,
   };
   if (inAppShell()) {
     let nativeCredential;

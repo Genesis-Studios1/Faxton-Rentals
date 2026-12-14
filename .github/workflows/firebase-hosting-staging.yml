@@ -50,7 +50,7 @@ jobs:
 
       - name: Require staging-only Firebase credentials
         env:
-          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STAGING }}
+          KEY: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$KEY" ]; then
             echo "::error::Add FIREBASE_SERVICE_ACCOUNT_STAGING to the GitHub staging Environment."
@@ -59,7 +59,7 @@ jobs:
 
       - name: Deploy hosting and Firestore rules to the staging Firebase project only
         env:
-          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STAGING }}
+          KEY: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT }}
         run: |
           set -euo pipefail
           printf '%s' "$KEY" > "$RUNNER_TEMP/firebase-staging.json"
