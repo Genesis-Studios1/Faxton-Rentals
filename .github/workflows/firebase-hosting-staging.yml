@@ -53,7 +53,7 @@ jobs:
           KEY: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$KEY" ]; then
-            echo "::error::Add FIREBASE_SERVICE_ACCOUNT_STAGING to the GitHub staging Environment."
+            echo "::error::Add FIREBASE_STAGING_SERVICE_ACCOUNT to the GitHub staging Environment."
             exit 1
           fi
 
