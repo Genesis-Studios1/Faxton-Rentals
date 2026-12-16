@@ -15,7 +15,7 @@ import {
 import { $, $$, esc, icon, toast, initials, modal } from "./ui.js";
 import { playSound } from "./sound.js";
 import { getPublic } from "./store.js";
-import { METERED_TURN_API_KEY } from "./turn-config.js";
+import { METERED_TURN_API_KEY, TURN_DISABLED } from "./turn-config.js";
 
 // ---------- sounds (made with the browser, no audio files) ----------
 let toneCtx = null;
@@ -121,6 +121,10 @@ export async function resolveIce(d = {}) {
 // Everyone who places or answers a call reads the saved relay once per page load.
 const ensureIce = () =>
   (iceP ||= (async () => {
+    if (TURN_DISABLED) {
+      ICE = { iceServers: STUN };
+      return;
+    }
     // Metered's credential-scoped API key is documented as frontend-safe.
     // Keep the account-wide Secret Key out of this client module.
     if (METERED_TURN_API_KEY) {
