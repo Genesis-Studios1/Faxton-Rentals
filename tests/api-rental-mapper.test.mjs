@@ -5,6 +5,7 @@ import {
   toBackendApplicationViewModel,
   toBackendOfferThread,
   backendApplicationStatus,
+  requireBackendApplicationId,
 } from "../public/js/api-rental-mapper.js";
 
 const propertyId = "5b6d4d8f-82c1-4f24-8c2f-5a6d0e0f7b11";
@@ -226,4 +227,20 @@ test("application history uses its property snapshot when the live listing is un
   assert.equal(app.area, "Ikeja, Lagos");
   assert.equal(app.rent, 2400000);
   assert.equal(app.propertySnapshot.pricePeriod, "yearly");
+});
+
+
+test("backend application actions accept only backend-originated application records", () => {
+  assert.equal(
+    requireBackendApplicationId({ id: applicationId, _backend: true }),
+    applicationId
+  );
+  assert.throws(
+    () => requireBackendApplicationId({ id: applicationId }),
+    /not connected to the backend/
+  );
+  assert.throws(
+    () => requireBackendApplicationId({ id: "legacy-firestore-id", _backend: true }),
+    /not connected to the backend/
+  );
 });
