@@ -768,7 +768,7 @@ export function tenantsPage(ctx, tab = "") {
               id: `application-${application.id}`,
               applicationId: application.id,
               uid: application.uid,
-              ownerUid: application.ownerUid || me,
+              ownerUid: application.ownerUid || null,
               name: application.name || "Renter",
               ownerName: application.l?.agent?.name || "Property manager",
               title: application.title || "Rental property",
