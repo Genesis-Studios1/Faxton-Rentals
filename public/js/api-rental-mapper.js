@@ -213,3 +213,20 @@ export const backendApplicationStatus = (status) =>
     Approved: "approved",
     Rejected: "rejected",
   })[status] || null;
+
+
+// Only records returned by the backend may be mutated through backend application endpoints.
+// This prevents a backend-enabled build from accidentally writing legacy application IDs to Firestore.
+export function requireBackendApplicationId(application) {
+  if (
+    application?._backend !== true ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      String(application.id || "")
+    )
+  ) {
+    throw new Error(
+      "This application is not connected to the backend. Refresh the application list and try again."
+    );
+  }
+  return application.id;
+}
