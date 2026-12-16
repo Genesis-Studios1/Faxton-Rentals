@@ -1,6 +1,6 @@
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { readFileSync } from "fs";
-import { setDoc, doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { setDoc, doc, updateDoc, serverTimestamp, Timestamp } from "firebase/firestore";
 const env = await initializeTestEnvironment({
   projectId: "demo-faxton",
   firestore: {
@@ -36,6 +36,8 @@ const P = (o) => ({
   name: "R",
   email: "r@x.com",
   role: "renter",
+  dateOfBirth: "2000-01-01",
+  dateOfBirthAt: Timestamp.fromDate(new Date("2000-01-01T00:00:00.000Z")),
   saved: [],
   createdAt: serverTimestamp(),
   ...o,
