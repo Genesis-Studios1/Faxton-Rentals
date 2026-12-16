@@ -285,21 +285,11 @@ export async function saveProfile(uid, data) {
       if (!avatarProfile?.photo || typeof avatarProfile.photo !== "string") {
         throw new Error("Faxton could not confirm the saved profile photo.");
       }
-      // Keep the durable compressed avatar mirror in the public profile document, not the auth user record.
-      // This avoids stale user-document update preconditions during a Google photo save.
-      await setDoc(
-        doc(db, "profiles", uid),
-        { photo: data.photo, updatedAt: serverTimestamp() },
-        { merge: true }
-      );
+      // The backend is the sole profile-photo source in API mode; do not mirror avatar data into Firestore.
     } else if (data?.photo === "") {
       // The backend accepts a null upload reference to remove the current R2 avatar.
       avatarProfile = await setBackendAvatar(null);
-      await setDoc(
-        doc(db, "profiles", uid),
-        { photo: "", updatedAt: serverTimestamp() },
-        { merge: true }
-      );
+      // Avatar removal is persisted by the backend; no Firestore profile mirror is maintained in API mode.
     } else if (data?.photo !== undefined) {
       // A remote URL is not accepted as a substitute for the R2 upload workflow.
       throw new TypeError("Choose the profile photo from your device and try again.");
