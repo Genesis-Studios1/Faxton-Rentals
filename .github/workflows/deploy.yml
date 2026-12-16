@@ -29,12 +29,16 @@ jobs:
       - name: Test property listing media and syntax
         run: |
           node --experimental-default-type=module --test tests/listing-media.test.mjs
+          node --experimental-default-type=module --test tests/age.test.mjs
           node --experimental-default-type=module --check public/js/admin2.js
           node --experimental-default-type=module --check public/js/dash.js
           node --experimental-default-type=module --check public/js/ax.js
           node --experimental-default-type=module --check public/js/waitlist.js
           node scripts/check-waitlist-icons.mjs
           node --experimental-default-type=module --check public/js/main.js
+          node --experimental-default-type=module --check public/js/authviews.js
+          node --experimental-default-type=module --check public/js/authkit.js
+          node --experimental-default-type=module --check public/js/age.js
           node --experimental-default-type=module --check public/js/gate.js
           node --experimental-default-type=module --check public/js/views.js
           node --experimental-default-type=module --check public/js/store.js

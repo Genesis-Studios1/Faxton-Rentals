@@ -107,9 +107,13 @@ service cloud.firestore {
       // Agencies and agents register with business details and start unverified (an admin verifies them).
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role in ['renter', 'agent', 'landlord', 'agency']
-        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'saved', 'createdAt', 'phone', 'location', 'prefs', 'notify', 'privacy', 'photo', 'country', 'city', 'state', 'lga', 'agency', 'agentInfo', 'verification', 'onboarding'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'saved', 'createdAt', 'dateOfBirth', 'dateOfBirthAt', 'phone', 'location', 'prefs', 'notify', 'privacy', 'photo', 'country', 'city', 'state', 'lga', 'agency', 'agentInfo', 'verification', 'onboarding'])
         && short(request.resource.data.name, 120)
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.dateOfBirth is string
+        && request.resource.data.dateOfBirth.size() == 10
+        && request.resource.data.dateOfBirth.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.dateOfBirthAt is timestamp
         && request.resource.data.saved is list && request.resource.data.saved.size() <= 500 && profileOk(request.resource.data)
         && (!('verification' in request.resource.data) || (request.resource.data.verification.status == 'pending' && request.resource.data.role in ['agent', 'agency']))
         && (!('agency' in request.resource.data) || request.resource.data.agency.size() <= 20)
@@ -121,6 +125,8 @@ service cloud.firestore {
         (request.auth.uid == uid
           && request.resource.data.role == resource.data.role
           && request.resource.data.email == resource.data.email
+          && request.resource.data.get('dateOfBirth', null) == resource.data.get('dateOfBirth', null)
+          && request.resource.data.get('dateOfBirthAt', null) == resource.data.get('dateOfBirthAt', null)
           && request.resource.data.get('banned', false) == resource.data.get('banned', false)
           && request.resource.data.get('verified', false) == resource.data.get('verified', false)
           && request.resource.data.get('verification', null) == resource.data.get('verification', null)
@@ -191,7 +197,7 @@ service cloud.firestore {
           && (request.resource.data.get('deletion', null) == resource.data.get('deletion', null)
               || (resource.data.get('deletion', {}).get('status', '') != 'approved'
                   && request.resource.data.get('deletion', {'status': 'pending'}).get('status', '') == 'pending'))
-          && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'saved', 'createdAt', 'phone', 'location', 'prefs', 'notify', 'privacy', 'photo', 'banned', 'bannedAt', 'verified', 'verification', 'agency', 'agentInfo', 'homeownerInfo', 'tenantInfo', 'deletion', 'country', 'city', 'state', 'lga', 'lastActive', 'provider', 'emailVerified', 'onboarding', 'referralSource', 'referralOther', 'businessTypes'])
+          && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'saved', 'createdAt', 'dateOfBirth', 'dateOfBirthAt', 'phone', 'location', 'prefs', 'notify', 'privacy', 'photo', 'banned', 'bannedAt', 'verified', 'verification', 'agency', 'agentInfo', 'homeownerInfo', 'tenantInfo', 'deletion', 'country', 'city', 'state', 'lga', 'lastActive', 'provider', 'emailVerified', 'onboarding', 'referralSource', 'referralOther', 'businessTypes'])
           && (request.resource.data.get('emailVerified', false) == false || request.auth.token.email_verified == true)
           && short(request.resource.data.name, 120)
           && request.resource.data.saved is list && request.resource.data.saved.size() <= 500

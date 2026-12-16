@@ -3,7 +3,7 @@ import * as G from "./gate.js";
 import * as LOCK from "./applock.js";
 import { auth, db, google, reauthenticateWithCredential, reauthenticateWithPopup } from "./firebase.js";
 import { GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithCredential, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification, deleteUser, setPersistence, browserLocalPersistence, browserSessionPersistence }
+import { onAuthStateChanged, getAdditionalUserInfo, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithCredential, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification, deleteUser, setPersistence, browserLocalPersistence, browserSessionPersistence }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { patch as patchDoc } from "./store.js";
@@ -15,6 +15,7 @@ import { startTour, tourSeen, resetTour } from "./tour.js";
 import { playSound, setSounds } from "./sound.js";
 import { verifyPopup, verifiedPopup, askResidence } from "./onboard.js";
 import { resFields } from "./loc.js";
+import { isAtLeast18, isValidDate } from "./age.js";
 import { watchIncoming } from "./calls.js";
 import "./lightbox.js";
 import { siteFooter, wireFooter } from "./footer.js";
@@ -287,26 +288,45 @@ function wire() {
 }
 
 // ---------- auth ----------
+let pendingSignupProfileIntent = null;
+let pendingGoogleProfileIntent = null;
 async function ensureProfile(u, extra = {}) {
+  const intent = extra?.dateOfBirth ? extra : pendingSignupProfileIntent || pendingGoogleProfileIntent || extra;
   const ref = doc(db, "users", u.uid);
   const snap = await getDoc(ref);
   if (!snap.exists()) {
-    let role = extra.role || "renter";
-    const d = { name: u.displayName || extra.name || "", email: u.email, saved: [], createdAt: serverTimestamp(), onboarding: { completed: false } };
+    if (!isValidDate(intent.dateOfBirth)) {
+      throw Object.assign(new Error("Please use Create an account and enter your date of birth before continuing with Google."), { code: "app/age-required" });
+    }
+    if (!isAtLeast18(intent.dateOfBirth)) {
+      throw Object.assign(new Error("Users under the age of 18 are ineligible to create an account."), { code: "app/age-restricted" });
+    }
+    const role = intent.role || "renter";
+    const d = {
+      name: u.displayName || intent.name || "",
+      email: u.email,
+      dateOfBirth: intent.dateOfBirth,
+      dateOfBirthAt: new Date(intent.dateOfBirth + "T00:00:00.000Z"),
+      saved: [],
+      createdAt: serverTimestamp(),
+      onboarding: { completed: false },
+    };
     // Business, agent and home-owner accounts start in manual verification review. Account type is never promoted by client-side onboarding.
     if (role === "agency") {
-      if (extra.details) d.agency = extra.details;
+      if (intent.details) d.agency = intent.details;
       d.verification = { status: "pending", kind: "agency", requestedAt: Date.now() };
     } else if (role === "agent") {
-      if (extra.details) d.agentInfo = extra.details;
+      if (intent.details) d.agentInfo = intent.details;
       d.verification = { status: "pending", kind: "agent", requestedAt: Date.now() };
     } else if (role === "landlord") {
       d.verification = { status: "pending", kind: "landlord", requestedAt: Date.now() };
     }
-    d.role = role; if (extra.photo) d.photo = extra.photo;
-    const res = extra.residence || (extra.details?.country ? { country: extra.details.country, state: extra.details.state, lga: extra.details.lga, city: extra.details.city } : null);
+    d.role = role;
+    if (intent.photo) d.photo = intent.photo;
+    const res = intent.residence || (intent.details?.country ? { country: intent.details.country, state: intent.details.state, lga: intent.details.lga, city: intent.details.city } : null);
     if (res?.country) Object.assign(d, resFields(res));
-    await setDoc(ref, d); S.justCreated = role;
+    await setDoc(ref, d);
+    S.justCreated = role;
   }
 }
 // A banned account is signed out straight away and told why.
@@ -326,15 +346,33 @@ async function signIn(email, pw, remember = true) {
   const p = await rejectIfBanned(c.user);
   return p?.role || "renter";
 }
-async function signUp(name, email, pw, role, details, photo, residence) {
-  const c = await createUserWithEmailAndPassword(auth, email, pw);
-  try { await updateProfile(c.user, { displayName: name }); } catch {}
-  const mk = () => ensureProfile(c.user, { name, role: ["agent", "landlord", "agency"].includes(role) ? role : "renter", details, photo, residence });
-  try { await mk(); } catch { await mk(); }
-  try { await sendEmailVerification(c.user); } catch {}
-  // Load the new profile now so the app opens signed in on the home page.
-  await refreshAuthState(auth.currentUser);
-  announce(c.user, S.profile, "signup");
+async function signUp(name, email, pw, role, details, photo, residence, dateOfBirth) {
+  if (!isValidDate(dateOfBirth)) {
+    throw Object.assign(new Error("Enter your date of birth to create an account."), { code: "app/age-required" });
+  }
+  if (!isAtLeast18(dateOfBirth)) {
+    throw Object.assign(new Error("Users under the age of 18 are ineligible to create an account."), { code: "app/age-restricted" });
+  }
+  const intent = {
+    name,
+    role: ["agent", "landlord", "agency"].includes(role) ? role : "renter",
+    details,
+    photo,
+    residence,
+    dateOfBirth,
+  };
+  pendingSignupProfileIntent = intent;
+  try {
+    const c = await createUserWithEmailAndPassword(auth, email, pw);
+    try { await updateProfile(c.user, { displayName: name }); } catch {}
+    await ensureProfile(c.user, intent);
+    try { await sendEmailVerification(c.user); } catch {}
+    // Load the new profile now so the app opens signed in on the home page.
+    await refreshAuthState(auth.currentUser);
+    announce(c.user, S.profile, "signup");
+  } finally {
+    pendingSignupProfileIntent = null;
+  }
 }
 // Only first-time account creation is an admin alert. Routine sign-ins stay quiet.
 function announce(user, profile, type) {
@@ -504,33 +542,72 @@ async function nativeGoogleToken() {
   if (aud && aud !== GOOGLE_WEB_CLIENT_ID) throw Object.assign(new Error("Google token audience " + aud), { code: "google/audience", gcode: "G-AUD" });
   return { idToken, accessToken: r.credential.accessToken };
 }
-async function signInGoogle(chosen = "renter", details, residence, photo) {
-  if (inAppShell()) {
-    const { idToken, accessToken } = await nativeGoogleToken();
-    let c;
-    try { c = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken, accessToken || undefined)); }
-    catch (e) {
-      const code = e?.code || "error";
-      if (["auth/invalid-credential", "auth/invalid-idp-response", "auth/missing-or-invalid-nonce"].includes(code)) throw Object.assign(new Error(e?.message), { code: "google/token-rejected", gcode: "G-AUD" });
-      if (["auth/operation-not-allowed", "auth/network-request-failed", "auth/user-disabled", "auth/account-exists-with-different-credential", "auth/too-many-requests", "auth/unauthorized-domain"].includes(code)) throw e;
-      throw Object.assign(new Error(e?.message), { code: `firebase/${code}${window.__csp ? " | " + window.__csp : ""}` });
+async function signInGoogle(chosen = "renter", details, residence, photo, dateOfBirth) {
+  const intent = {
+    role: ["landlord", "agency", "agent"].includes(chosen) ? chosen : "renter",
+    details,
+    residence,
+    photo,
+    dateOfBirth,
+  };
+  pendingGoogleProfileIntent = intent;
+  try {
+    const rejectNewGoogleAccountWithoutAge = async (credential) => {
+      if (getAdditionalUserInfo(credential)?.isNewUser) {
+        if (!isValidDate(intent.dateOfBirth) || !isAtLeast18(intent.dateOfBirth)) {
+          try { await deleteUser(credential.user); }
+          catch { try { await signOut(auth); } catch {} }
+          const underAge = isValidDate(intent.dateOfBirth) && !isAtLeast18(intent.dateOfBirth);
+          const message = underAge
+            ? "Users under the age of 18 are ineligible to create an account."
+            : "Please use Create an account and enter your date of birth before continuing with Google.";
+          throw Object.assign(new Error(message), { code: underAge ? "app/age-restricted" : "app/age-required" });
+        }
+      }
+    };
+    if (inAppShell()) {
+      const { idToken, accessToken } = await nativeGoogleToken();
+      let c;
+      try {
+        c = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken, accessToken || undefined));
+      } catch (e) {
+        const code = e?.code || "error";
+        if (["auth/invalid-credential", "auth/invalid-idp-response", "auth/missing-or-invalid-nonce"].includes(code))
+          throw Object.assign(new Error(e?.message), { code: "google/token-rejected", gcode: "G-AUD" });
+        if (["auth/operation-not-allowed", "auth/network-request-failed", "auth/user-disabled", "auth/account-exists-with-different-credential", "auth/too-many-requests", "auth/unauthorized-domain"].includes(code)) throw e;
+        throw Object.assign(new Error(e?.message), { code: `firebase/${code}${window.__csp ? " | " + window.__csp : ""}` });
+      }
+      await rejectNewGoogleAccountWithoutAge(c);
+      const was = S.justCreated;
+      S.justCreated = null;
+      await ensureProfile(c.user, intent);
+      const p = await rejectIfBanned(c.user);
+      announce(c.user, p, S.justCreated ? "signup" : "login");
+      S.justCreated ||= was;
+      return p?.role || "renter";
     }
-    const was = S.justCreated; S.justCreated = null; await ensureProfile(c.user, { role: chosen, details, residence, photo }); const p = await rejectIfBanned(c.user); announce(c.user, p, S.justCreated ? "signup" : "login"); S.justCreated ||= was; return p?.role || "renter";
+    const t0 = performance.now();
+    let c;
+    try {
+      c = await signInWithPopup(auth, google);
+    } catch (e) {
+      const known = ["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/unauthorized-domain", "auth/operation-not-allowed", "auth/too-many-requests", "auth/popup-blocked"];
+      if (known.includes(e?.code)) throw e;
+      const ms = Math.round(performance.now() - t0);
+      const probes = e?.code === "auth/network-request-failed" ? await probeGoogle() : "";
+      throw Object.assign(new Error(e?.message), { code: `${String(e?.code || "error").replace("auth/", "")}|${ms}ms|${String(e?.customData?.message || "-").slice(0, 30)}${window.__csp ? "|csp" : ""}${probes}` });
+    }
+    await rejectNewGoogleAccountWithoutAge(c);
+    const was = S.justCreated;
+    S.justCreated = null;
+    await ensureProfile(c.user, intent);
+    const p = await rejectIfBanned(c.user);
+    announce(c.user, p, S.justCreated ? "signup" : "login");
+    S.justCreated ||= was;
+    return p?.role || "renter";
+  } finally {
+    pendingGoogleProfileIntent = null;
   }
-  const t0 = performance.now();
-  let c;
-  try { c = await signInWithPopup(auth, google); }
-  catch (e) {
-    const known = ["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/unauthorized-domain", "auth/operation-not-allowed", "auth/too-many-requests", "auth/popup-blocked"];
-    if (known.includes(e?.code)) throw e;
-    const ms = Math.round(performance.now() - t0);
-    const probes = e?.code === "auth/network-request-failed" ? await probeGoogle() : "";
-    throw Object.assign(new Error(e?.message), { code: `${String(e?.code || "error").replace("auth/", "")}|${ms}ms|${String(e?.customData?.message || "-").slice(0, 30)}${window.__csp ? "|csp" : ""}${probes}` });
-  }
-  const was = S.justCreated; S.justCreated = null;
-  await ensureProfile(c.user, { role: ["landlord", "agency", "agent"].includes(chosen) ? chosen : "renter", details, residence, photo });
-  const p = await rejectIfBanned(c.user); announce(c.user, p, S.justCreated ? "signup" : "login"); S.justCreated ||= was;
-  return p?.role || "renter";
 }
 // Proves the signed-in person still controls their Google account (used by "Download my data"). In the Android / iPhone app the native Google
 // plugin gives the token; on the web a pop-up does. Firebase refuses it if the Google account is not the one signed in.
