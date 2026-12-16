@@ -15,7 +15,7 @@ import { startTour, tourSeen, resetTour } from "./tour.js";
 import { playSound, setSounds } from "./sound.js";
 import { verifyPopup, verifiedPopup, askResidence } from "./onboard.js";
 import { resFields } from "./loc.js";
-import { isAtLeast18 } from "./age.js";
+import { isAtLeast18, isValidDate } from "./age.js";
 import { watchIncoming } from "./calls.js";
 import "./lightbox.js";
 import { siteFooter, wireFooter } from "./footer.js";
@@ -295,6 +295,9 @@ async function ensureProfile(u, extra = {}) {
   const ref = doc(db, "users", u.uid);
   const snap = await getDoc(ref);
   if (!snap.exists()) {
+    if (!isValidDate(intent.dateOfBirth)) {
+      throw Object.assign(new Error("Please use Create an account and enter your date of birth before continuing with Google."), { code: "app/age-required" });
+    }
     if (!isAtLeast18(intent.dateOfBirth)) {
       throw Object.assign(new Error("Users under the age of 18 are ineligible to create an account."), { code: "app/age-restricted" });
     }
@@ -344,6 +347,9 @@ async function signIn(email, pw, remember = true) {
   return p?.role || "renter";
 }
 async function signUp(name, email, pw, role, details, photo, residence, dateOfBirth) {
+  if (!isValidDate(dateOfBirth)) {
+    throw Object.assign(new Error("Enter your date of birth to create an account."), { code: "app/age-required" });
+  }
   if (!isAtLeast18(dateOfBirth)) {
     throw Object.assign(new Error("Users under the age of 18 are ineligible to create an account."), { code: "app/age-restricted" });
   }
@@ -547,10 +553,16 @@ async function signInGoogle(chosen = "renter", details, residence, photo, dateOf
   pendingGoogleProfileIntent = intent;
   try {
     const rejectNewGoogleAccountWithoutAge = async (credential) => {
-      if (getAdditionalUserInfo(credential)?.isNewUser && !isAtLeast18(intent.dateOfBirth)) {
-        try { await deleteUser(credential.user); }
-        catch { try { await signOut(auth); } catch {} }
-        throw Object.assign(new Error("Please use Create an account and enter your date of birth before continuing with Google."), { code: "app/age-required" });
+      if (getAdditionalUserInfo(credential)?.isNewUser) {
+        if (!isValidDate(intent.dateOfBirth) || !isAtLeast18(intent.dateOfBirth)) {
+          try { await deleteUser(credential.user); }
+          catch { try { await signOut(auth); } catch {} }
+          const underAge = isValidDate(intent.dateOfBirth) && !isAtLeast18(intent.dateOfBirth);
+          const message = underAge
+            ? "Users under the age of 18 are ineligible to create an account."
+            : "Please use Create an account and enter your date of birth before continuing with Google.";
+          throw Object.assign(new Error(message), { code: underAge ? "app/age-restricted" : "app/age-required" });
+        }
       }
     };
     if (inAppShell()) {
