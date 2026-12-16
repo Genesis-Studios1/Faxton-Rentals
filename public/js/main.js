@@ -3,7 +3,7 @@ import * as G from "./gate.js";
 import * as LOCK from "./applock.js";
 import { auth, db, google, reauthenticateWithCredential, reauthenticateWithPopup } from "./firebase.js";
 import { GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithCredential, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification, deleteUser, setPersistence, browserLocalPersistence, browserSessionPersistence }
+import { onAuthStateChanged, getAdditionalUserInfo, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithCredential, signOut, updateProfile, sendPasswordResetEmail, sendEmailVerification, deleteUser, setPersistence, browserLocalPersistence, browserSessionPersistence }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { patch as patchDoc } from "./store.js";
@@ -546,6 +546,13 @@ async function signInGoogle(chosen = "renter", details, residence, photo, dateOf
   };
   pendingGoogleProfileIntent = intent;
   try {
+    const rejectNewGoogleAccountWithoutAge = async (credential) => {
+      if (getAdditionalUserInfo(credential)?.isNewUser && !isAtLeast18(intent.dateOfBirth)) {
+        try { await deleteUser(credential.user); }
+        catch { try { await signOut(auth); } catch {} }
+        throw Object.assign(new Error("Please use Create an account and enter your date of birth before continuing with Google."), { code: "app/age-required" });
+      }
+    };
     if (inAppShell()) {
       const { idToken, accessToken } = await nativeGoogleToken();
       let c;
@@ -558,6 +565,7 @@ async function signInGoogle(chosen = "renter", details, residence, photo, dateOf
         if (["auth/operation-not-allowed", "auth/network-request-failed", "auth/user-disabled", "auth/account-exists-with-different-credential", "auth/too-many-requests", "auth/unauthorized-domain"].includes(code)) throw e;
         throw Object.assign(new Error(e?.message), { code: `firebase/${code}${window.__csp ? " | " + window.__csp : ""}` });
       }
+      await rejectNewGoogleAccountWithoutAge(c);
       const was = S.justCreated;
       S.justCreated = null;
       await ensureProfile(c.user, intent);
@@ -577,6 +585,7 @@ async function signInGoogle(chosen = "renter", details, residence, photo, dateOf
       const probes = e?.code === "auth/network-request-failed" ? await probeGoogle() : "";
       throw Object.assign(new Error(e?.message), { code: `${String(e?.code || "error").replace("auth/", "")}|${ms}ms|${String(e?.customData?.message || "-").slice(0, 30)}${window.__csp ? "|csp" : ""}${probes}` });
     }
+    await rejectNewGoogleAccountWithoutAge(c);
     const was = S.justCreated;
     S.justCreated = null;
     await ensureProfile(c.user, intent);
