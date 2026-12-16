@@ -4,7 +4,9 @@ export function isAtLeast18(value, today = new Date()) {
   const [year, month, day] = value.split("-").map(Number);
   const born = new Date(Date.UTC(year, month - 1, day));
   if (born.getUTCFullYear() !== year || born.getUTCMonth() !== month - 1 || born.getUTCDate() !== day) return false;
-  const now = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const cutoff = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+  // Compare date-only values in UTC after reading the user's local calendar date.
+  // Mixing UTC midnight for DOB with local midnight for the cutoff rejects some birthdays in UTC+ zones.
+  const now = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const cutoff = new Date(Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate()));
   return born <= cutoff;
 }
