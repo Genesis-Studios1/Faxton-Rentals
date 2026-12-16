@@ -36,6 +36,9 @@ jobs:
           node --experimental-default-type=module --check public/js/waitlist.js
           node scripts/check-waitlist-icons.mjs
           node --experimental-default-type=module --check public/js/main.js
+          node --experimental-default-type=module --check public/js/authviews.js
+          node --experimental-default-type=module --check public/js/authkit.js
+          node --experimental-default-type=module --check public/js/age.js
           node --experimental-default-type=module --check public/js/gate.js
           node --experimental-default-type=module --check public/js/views.js
           node --experimental-default-type=module --check public/js/store.js
