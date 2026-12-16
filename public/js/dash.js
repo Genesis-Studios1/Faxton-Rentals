@@ -1735,7 +1735,7 @@ export function addProperty(ctx, done) {
     </div>
     <div class="ax-field full np-media-field nl-section nl-media-section">
       <strong class="nl-section-title">${I("video", 17)}<span>Property video</span></strong>
-      <p class="ax-muted np-help">Add one MP4 or WebM walkthrough video, up to 250 MB and longer than 1 minute 30 seconds.</p>
+      <p class="ax-muted np-help">Add one MP4 or WebM walkthrough video, up to 25 MB and no longer than 1 minute 30 seconds.</p>
       <div class="np-drop-zone" id="npVideoDrop" role="group" tabindex="0" aria-label="Add a property video">
         <span class="np-drop-zone-ic">${I("video", 22)}</span>
         <div class="np-drop-zone-copy"><b>Add a walkthrough video</b><small>MP4 or WebM · One video</small><span id="npVideoSelection" role="status" aria-live="polite">No video selected (optional)</span></div>
