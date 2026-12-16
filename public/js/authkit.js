@@ -26,6 +26,7 @@ const MAP = {
   "app/banned": "This account has been banned. If you think that’s a mistake, please contact support.",
   "auth/account-exists-with-different-credential": "An account with this email already exists. Sign in with your email and password instead.",
   "app/age-restricted": "Users under the age of 18 are ineligible to create an account.",
+  "app/age-required": "Please use Create an account and enter your date of birth before continuing with Google.",
   "auth/requires-recent-login": "For your security, please sign in again and then retry.",
   "permission-denied": "We couldn’t save your account details. Please try again in a moment.",
 };
