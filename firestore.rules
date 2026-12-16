@@ -111,7 +111,10 @@ service cloud.firestore {
         && short(request.resource.data.name, 120)
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.dateOfBirth is string
-        && request.resource.data.dateOfBirth.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2} && request.resource.data.saved.size() <= 500 && profileOk(request.resource.data)
+        && request.resource.data.dateOfBirth.size() == 10
+        && request.resource.data.dateOfBirth.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.dateOfBirthAt is timestamp
+        && request.resource.data.saved is list && request.resource.data.saved.size() <= 500 && profileOk(request.resource.data)
         && (!('verification' in request.resource.data) || (request.resource.data.verification.status == 'pending' && request.resource.data.role in ['agent', 'agency']))
         && (!('agency' in request.resource.data) || request.resource.data.agency.size() <= 20)
         && (!('agentInfo' in request.resource.data) || request.resource.data.agentInfo.size() <= 20)
