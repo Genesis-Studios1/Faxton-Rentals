@@ -1,0 +1,50 @@
+name: Validate frontend staging pull requests
+
+on:
+  pull_request:
+    branches: [phase9-frontend-staging]
+    paths:
+      - "public/**"
+      - "firestore.rules"
+      - "firebase.staging.json"
+      - ".github/workflows/**"
+      - "scripts/**"
+      - "tests/**"
+      - "package.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: faxton-staging-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+
+      - name: Validate frontend and Firestore rules
+        run: |
+          set -euo pipefail
+          node --experimental-default-type=module --test tests/*.test.mjs
+          npm run test:rules
+          find public/js -type f -name '*.js' -print0 | xargs -0 -n1 node --experimental-default-type=module --check
+          node scripts/check-waitlist-icons.mjs
+
+      - name: Require staging-only Firebase configuration
+        run: |
+          set -euo pipefail
+          grep -q 'projectId: "faxton-rentals-staging"' public/js/firebase.js
+          if grep -q 'projectId: "faxton-rentals"' public/js/firebase.js; then
+            echo "::error::Staging frontend must not use the production Firebase project."
+            exit 1
+          fi
+          node -e "const c = require('./firebase.staging.json'); if (!c.hosting || !c.firestore) process.exit(1)"
