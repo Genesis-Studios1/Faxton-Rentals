@@ -15,7 +15,7 @@ test("property creation is a six-stage guided listing flow", () => {
     assert.ok(dash.includes(`label: "${label}"`), `missing ${label} stage`);
   }
   assert.ok(dash.includes('data-np-tab='));
-  assert.ok(dash.includes('async () => {\n    nextButton.disabled = true;'));
+  assert.match(dash, /async\s*\(\)\s*=>\s*\{\s*nextButton\.disabled\s*=\s*true;/);
   assert.ok(dash.includes("const validateWizardStep = async () =>"));
   assert.ok(dash.includes('const message = listingLocError(L, readValue("area"));'));
 });

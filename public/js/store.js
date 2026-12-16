@@ -9,6 +9,7 @@ import {
   setBackendAvatar,
   uploadBackendProfileImage,
 } from "./api-profile.js";
+import { getBackendPublicProfile } from "./api-public-profiles.js";
 import {
   listBackendSavedProperties,
   saveBackendProperty,
@@ -285,21 +286,9 @@ export async function saveProfile(uid, data) {
       if (!avatarProfile?.photo || typeof avatarProfile.photo !== "string") {
         throw new Error("Faxton could not confirm the saved profile photo.");
       }
-      // Keep the durable compressed avatar mirror in the public profile document, not the auth user record.
-      // This avoids stale user-document update preconditions during a Google photo save.
-      await setDoc(
-        doc(db, "profiles", uid),
-        { photo: data.photo, updatedAt: serverTimestamp() },
-        { merge: true }
-      );
     } else if (data?.photo === "") {
       // The backend accepts a null upload reference to remove the current R2 avatar.
       avatarProfile = await setBackendAvatar(null);
-      await setDoc(
-        doc(db, "profiles", uid),
-        { photo: "", updatedAt: serverTimestamp() },
-        { merge: true }
-      );
     } else if (data?.photo !== undefined) {
       // A remote URL is not accepted as a substitute for the R2 upload workflow.
       throw new TypeError("Choose the profile photo from your device and try again.");
@@ -1097,6 +1086,16 @@ const pubCache = new Map();
 export const getPublic = async (uid) => {
   if (!uid) return null;
   if (pubCache.has(uid)) return pubCache.get(uid);
+  if (apiConfigured()) {
+    try {
+      const profile = await getBackendPublicProfile(uid);
+      if (profile) pubCache.set(uid, profile);
+      return profile;
+    } catch (error) {
+      console.warn("Backend public profile lookup failed.", error?.code || "API_ERROR");
+      return null;
+    }
+  }
   let v = null;
   try {
     const s = await getDoc(doc(db, "profiles", uid));
@@ -1107,23 +1106,8 @@ export const getPublic = async (uid) => {
 };
 export const syncPublic = async (uid, d) => {
   pubCache.delete(uid);
+  if (apiConfigured()) return;
   const safe = { ...d };
-  if (apiConfigured() && typeof safe.photo === "string" && /^https:\/\//i.test(safe.photo)) {
-    // Signed R2 links expire. Reuse the durable compressed mirror from the public profile document.
-    let publicProfile = null;
-    try {
-      publicProfile = await getDoc(doc(db, "profiles", uid));
-    } catch {}
-    if (publicProfile) {
-      const durablePhoto = publicProfile.exists() ? publicProfile.data()?.photo : "";
-      if (typeof durablePhoto === "string" && durablePhoto.startsWith("data:image/"))
-        safe.photo = durablePhoto;
-      else delete safe.photo;
-    } else {
-      // A temporary Firestore read failure must not erase a previously saved public avatar.
-      delete safe.photo;
-    }
-  }
   if (!Object.keys(safe).length) return;
   await setDoc(
     doc(db, "profiles", uid),
@@ -1133,7 +1117,9 @@ export const syncPublic = async (uid, d) => {
 };
 // An admin opening the Users page marks everyone already verified on their public card too.
 export const syncVerified = (users) =>
-  Promise.all(
+  apiConfigured()
+    ? Promise.resolve([])
+    : Promise.all(
     users
       .filter((u) => u.verified === true && u.id)
       .map((u) => {

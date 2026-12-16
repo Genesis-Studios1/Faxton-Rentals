@@ -163,6 +163,8 @@ apps**. Android sign-in details: `apps/mobile/ANDROID-GOOGLE-SIGNIN.md`. The app
 
 When `API_CONFIG.baseUrl` is configured, signed-in profile reads and editable profile fields use the authenticated `/v1/me/profile` API, and settings updates use `/v1/me/settings`. Profile-image uploads use the private upload endpoint and then attach the verified upload to the authenticated profile. Saved properties and account deletion are not switched by this phase; those need dedicated backend endpoints before Firestore can be retired.
 
+Public profile cards use the backend's public profile lookup when API mode is enabled. Firebase UIDs are resolved through the backend's unique `users.firebase_uid` mapping; the browser never treats a Firebase UID as a Neon primary key. Public cards include only the fields allowed by profile visibility and role. Profile photos use a stable backend path that issues a fresh private R2 redirect. If the API lookup fails, the app does not fall back to Firestore.
+
 ## Tenancy agreements and payment requests (draft integration)
 
 The backend tenancy screen is available at `#/agreements` when the authenticated API origin is configured. A listing manager can prepare an agreement only after the application's offer has been accepted, review the immutable offer/property/party terms snapshot, and send it for acknowledgement. The named landlord and renter record their own typed-name acknowledgements against the same terms hash. My Home is activated from an executed backend agreement, not merely an approved application.
