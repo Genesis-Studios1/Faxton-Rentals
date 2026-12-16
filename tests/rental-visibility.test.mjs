@@ -46,3 +46,9 @@ test("Long-term listings default to annual pricing and cards render the actual b
   assert.ok(cards.includes("pricePeriodLabel"));
   assert.ok(cards.includes("pricePeriodLabel(l)"));
 });
+
+test("Admin tenant rows never label the admin as landlord when the backend owner is unknown", () => {
+  const source = read("../public/js/tenants.js");
+  assert.match(source, /ownerUid: application\.ownerUid \|\| null/);
+  assert.doesNotMatch(source, /ownerUid: application\.ownerUid \|\| me/);
+});
