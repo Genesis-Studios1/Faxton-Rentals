@@ -3,6 +3,7 @@
 // ids #f #err #email #password #name #terms #remember #forgot #google #avBtn #avFile, [data-role] tabs, the signupDraft in sessionStorage.
 import { $, $$, esc, icon, logoMark } from "./ui.js";
 import { GOOGLE, EMAIL_RE, authErr, strength, fieldHtml, fieldError } from "./authkit.js";
+import { isAtLeast18, isValidDate } from "./age.js";
 import { ROLE_INFO, detailsFields, residenceFields, checkDetails, verifyPopup, resizePhoto, askResidence, mountResidence } from "./onboard.js";
 import { saveProfile } from "./store.js";
 import { resFields } from "./loc.js";
@@ -73,6 +74,8 @@ export function authPage(ctx, mode) {
     : `${photoRow}
       ${fieldHtml("name", "Full name", { ic: "user", ph: "Your full name", attrs: 'autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80"' })}
       ${fieldHtml("email", "Email address", { ic: "mail", type: "email", ph: "you@example.com", attrs: 'autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"' })}
+      ${fieldHtml("dateOfBirth", "Date of birth", { ic: "calendar", type: "date", attrs: 'autocomplete="bday"' })}
+      <p class="au-fine">You must be at least 18 years old to create a Faxton Rentals account.</p>
       <div class="au-pw">${pwField}<p class="au-caps" id="caps" hidden>${icon("info", 16, 1.8)} Caps Lock is on</p>${strengthUi}</div>
       <div class="au-f au-terms data-f="terms"><label class="au-chk"><input type="checkbox" id="terms" aria-describedby="terms-e"><span>I agree to the <a class="au-link" href="#/terms">Terms</a> and <a class="au-link" href="#/privacy">Privacy Policy</a></span></label><p class="au-fe" id="terms-e" hidden></p></div>`;
   const html = `<div class="au au-${mode}">
@@ -138,13 +141,14 @@ export function authPage(ctx, mode) {
     const LOC = null;
     const resNow = () => { const country = $("#country", root).value, state = $("#state", root).value, city = $("#city", root).value.trim(); return { country, state, city, lga: country === "Nigeria" ? city : "" }; };
     const pickRes = (d) => ({ country: d.country, state: d.state || "", city: d.city, lga: d.lga || "" });
-    const keep = () => { if (login) return; const v = (id) => $("#" + id, root)?.value || ""; if (xtra && !xtra.hidden) store[role] = gatherDetails(); safeSet("signupDraft", JSON.stringify({ name: v("name"), email: v("email"), role, terms: !!$("#terms", root)?.checked, country: v("country"), state: v("state"), city: v("city"), photo: photo || undefined, d: store })); };
+    const keep = () => { if (login) return; const v = (id) => $("#" + id, root)?.value || ""; if (xtra && !xtra.hidden) store[role] = gatherDetails(); safeSet("signupDraft", JSON.stringify({ name: v("name"), email: v("email"), dateOfBirth: v("dateOfBirth"), role, terms: !!$("#terms", root)?.checked, country: v("country"), state: v("state"), city: v("city"), photo: photo || undefined, d: store })); };
     let keepT = 0; const keepSoon = () => { clearTimeout(keepT); keepT = setTimeout(keep, 120); };
 
     // ----- inline validation -----
     const rules = {
       name: (v) => (v.trim().length < 2 ? "Enter your full name." : ""),
       email: (v) => (!v.trim() ? "Enter your email address." : !EMAIL_RE.test(v.trim()) ? "That email address doesn’t look right. Check it for typos." : ""),
+      dateOfBirth: (v) => (!v ? "Enter your date of birth." : !isValidDate(v) ? "Enter a valid date of birth." : !isAtLeast18(v) ? "Users under the age of 18 are ineligible to create an account." : ""),
       password: (v) => (login ? (v ? "" : "Enter your password.") : v.length < 8 ? "Use at least 8 characters." : strength(v, { email: $("#email", root)?.value }).weak ? "That password is too easy to guess. Try mixing words and numbers." : ""),
       state: (v) => (!v && $("#country", root)?.value === "Nigeria" ? "Choose your state." : ""),
       city: (v) => (v.trim().length < 2 ? ($("#country", root)?.value === "Nigeria" ? "Choose your local government area (LGA)." : "Enter your city or district.") : ""),
@@ -192,7 +196,7 @@ export function authPage(ctx, mode) {
     // ----- restore a draft after a reload or after reading the Terms -----
     if (!login) {
       Object.assign(store, draft.d || {});
-      ["name", "email"].forEach((k) => { if (draft[k] && $("#" + k, root)) $("#" + k, root).value = draft[k]; });
+      ["name", "email", "dateOfBirth"].forEach((k) => { if (draft[k] && $("#" + k, root)) $("#" + k, root).value = draft[k]; });
       if (draft.terms) $("#terms", root).checked = true;
     }
     setRole(role, { silent: true });
@@ -237,6 +241,7 @@ export function authPage(ctx, mode) {
     const validateSignup = ({ google: g = false } = {}) => {
       const bad = [], chk = (id) => { if (one(id)) bad.push(id); };
       if (!g) ["name", "email", "password"].forEach(chk);
+      chk("dateOfBirth");
       if (!g) {
         const terms = $("#terms", root), termsError = $("#terms-e", root);
         termsError.textContent = terms.checked ? "" : "Please accept the Terms and Privacy Policy to continue.";
@@ -245,7 +250,7 @@ export function authPage(ctx, mode) {
       }
       if (bad.length) {
         say(bad.length > 1 ? "A few things need another look. We’ve marked them below." : "One thing needs another look. We’ve marked it below.");
-        const id = ["name", "email", "password", "terms"].find((x) => bad.includes(x)), input = $("#" + id, root);
+        const id = ["name", "email", "dateOfBirth", "password", "terms"].find((x) => bad.includes(x)), input = $("#" + id, root);
         input?.focus(); input?.scrollIntoView?.({ block: "center", behavior: "smooth" });
         return false;
       }
@@ -261,13 +266,13 @@ export function authPage(ctx, mode) {
         return run(() => ctx.signIn(v.email.trim(), v.password, $("#remember", root).checked));
       }
       if (!validateSignup()) return;
-      run(() => ctx.signUp(v.name.trim(), v.email.trim(), v.password, role, null, photo, null));
+      run(() => ctx.signUp(v.name.trim(), v.email.trim(), v.password, role, null, photo, null, v.dateOfBirth));
     };
     google.onclick = async () => {
       if (busy) return;
       // On the sign-up page the chosen account type, its details and where the person lives all travel with the Google account.
       if (!login && !validateSignup({ google: true })) return;
-      run(() => ctx.signInGoogle(login ? (role === "landlord" ? "landlord" : "renter") : role, null, null, photo || undefined), "google");
+      run(() => ctx.signInGoogle(login ? (role === "landlord" ? "landlord" : "renter") : role, null, null, photo || undefined, $("#dateOfBirth", root)?.value || ""), "google");
     };
     const f = $("#forgot", root); if (f) f.onclick = (e) => { e.preventDefault(); const em = ($("#email", root)?.value || "").trim(); ctx.go("#/forgot" + (em ? "?email=" + encodeURIComponent(em) : "")); };
   } };
