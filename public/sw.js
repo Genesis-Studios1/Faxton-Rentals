@@ -74,6 +74,7 @@ const EXTRA = [
     "authkit",
     "authviews",
     "calls",
+    "turn-config",
     "cards",
     "countries",
     "dd",
