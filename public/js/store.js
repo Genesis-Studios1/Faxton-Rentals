@@ -45,7 +45,11 @@ import {
   withdrawBackendOffer,
   getBackendOffer,
 } from "./api-rentals.js";
-import {\n  toBackendApplicationPayload,\n  toBackendApplicationViewModel,\n  requireBackendApplicationId,\n} from "./api-rental-mapper.js";
+import {
+  toBackendApplicationPayload,
+  toBackendApplicationViewModel,
+  requireBackendApplicationId,
+} from "./api-rental-mapper.js";
 import {
   createBackendTenancyAgreement,
   listBackendTenancyAgreements,
