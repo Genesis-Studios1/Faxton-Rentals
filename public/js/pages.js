@@ -3,6 +3,7 @@
 import { $, $$, esc, naira, icon, toast, modal, verifiedBadge } from "./ui.js";
 import * as st from "./store.js";
 import { apiConfigured } from "./api-client.js";
+import { toTenancyAgreementViewModel } from "./api-tenancy-mapper.js";
 import { loadApplicationDocuments, loadApplicationHistory } from "./application-tools.js";
 import * as AREA from "./area.js";
 import * as VS from "./viewsafe.js";
@@ -959,10 +960,73 @@ const dlong = (d) =>
 const dshort = (d) =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 async function tenancy(ctx) {
-  const [apps, listings] = await Promise.all([st.myApplications(ctx.S.user), st.getListings()]);
-  const act = apps.find((a) => ACTIVE(a.status)) || null,
-    l = (act && listings.find((x) => x.id === act.listingId)) || null;
-  return { apps, listings, act, l };
+  const apps = await st.myApplications(ctx.S.user);
+  const listings = await st.getListings();
+
+  if (apiConfigured()) {
+    const rawAgreements = await st.myTenancyAgreements();
+    const agreement = rawAgreements
+      .map(toTenancyAgreementViewModel)
+      .find((item) => item?.status === "executed") || null;
+    // An approved application is already a real rental record, even before both parties execute the agreement.
+    const approvedApplication = apps.find((item) => item.status === "Approved") || null;
+    const act = agreement
+      ? apps.find((item) => item.id === agreement.applicationId) || {
+          id: agreement.applicationId,
+          listingId: "",
+          title: agreement.propertyTitle || "Rental property",
+          rent: agreement.rentAmount,
+          rentPeriod: agreement.rentPeriod,
+          moveIn: agreement.moveInDate || "",
+        }
+      : approvedApplication;
+    const liveListing = act ? listings.find((item) => item.id === act.listingId) : null;
+    const image = act?.image || "";
+    const l = act
+      ? liveListing || act.l || {
+          id: act.listingId || "",
+          title: agreement?.propertyTitle || act.title || "Rental property",
+          area: act.area || "",
+          city: act.city || "",
+          images: image ? [image] : [],
+          thumb: image,
+          price: agreement?.rentAmount ?? act.agreedRentAmount ?? act.rent ?? 0,
+          service: 0,
+          deposit: agreement?.depositAmount ?? 0,
+          agent: {
+            id: agreement?.landlordUserId || act.ownerUid || "",
+            name: agreement?.landlordName || "Your landlord",
+          },
+        }
+      : null;
+    const moveIn = agreement?.moveInDate || act?.moveIn || "";
+    let start = moveIn ? new Date(`${String(moveIn).slice(0, 10)}T00:00:00`) : null;
+    if (start && Number.isNaN(start.getTime())) start = null;
+    const end = start ? new Date(start) : null;
+    if (end) {
+      end.setMonth(end.getMonth() + (agreement?.leaseMonths || act?.leaseMonths || 12));
+      end.setDate(end.getDate() - 1);
+    }
+    const tenant = agreement ? { agreement, start, end, rent: agreement.rentAmount } : null;
+    const rentalStatus = agreement ? "active" : act ? "agreement_pending" : null;
+    return { apps, listings, act, l, tenant, rentalStatus };
+  }
+
+  const act = apps.find((a) => ACTIVE(a.status)) || null;
+  const image = act?.image || "";
+  const l = act ? listings.find((item) => item.id === act.listingId) || {
+    id: act.listingId,
+    title: act.title || "Rental property",
+    area: act.area || "",
+    city: act.city || "",
+    images: image ? [image] : [],
+    thumb: image,
+    price: Number(act.rent || 0),
+    service: Number(act.service || 0),
+    deposit: Number(act.deposit || 0),
+    agent: act.agent || { name: "Your landlord" }
+  } : null;
+  return { apps, listings, act, l, tenant: null, rentalStatus: act ? "active" : null };
 }
 
 // ============================ payments ============================
@@ -1208,12 +1272,24 @@ export async function rentalPage(ctx) {
       html: '<div class="rf" style="max-width:760px;margin:0 auto;padding:24px 16px"><h1 class="rf-h1">My rentals is for renter accounts</h1><p class="rf-sub">Open the support console if you need staff assistance.</p><a class="btn primary" href="#/admin/support">Open support console</a></div>',
     };
   }
-  const { apps, act, l } = await tenancy(ctx),
-    [ds, de] = (act && addYear(act.moveIn)) || [],
+  const { apps, act, l, tenant, rentalStatus } = await tenancy(ctx),
+    [ds, de] = tenant ? [tenant.start, tenant.end] : (act && addYear(act.moveIn)) || [],
+    rentAmount = tenant?.rent ?? act?.agreedRentAmount ?? act?.rent ?? l?.price ?? 0,
+    rentPeriod = tenant?.agreement?.rentPeriod || act?.rentPeriod || l?.pricePeriod || "yearly",
+    rentLabel = rentPeriod === "monthly" ? "Monthly rent" : "Annual rent",
+    rentSuffix = rentPeriod === "monthly" ? " / month" : " / year",
+    serviceCharge = Number(l?.service || 0),
+    refundableDeposit = tenant?.agreement?.depositAmount ?? Number(l?.deposit || 0),
     [docs, proofs] = await Promise.all([st.myDocs(ctx.S.user), PAY.myProofs(ctx.S.user.uid)]);
   const first = (ctx.S.user.displayName || "").split(" ")[0],
     paid = proofs.filter((p) => p.status === "Confirmed").reduce((s, p) => s + (+p.amount || 0), 0),
-    lastPaid = proofs.find((p) => p.status === "Confirmed");
+    lastPaid = proofs.find((p) => p.status === "Confirmed"),
+    hasApprovedApplication = apps.some((application) => ACTIVE(application.status)),
+    emptyRentalHint = apiConfigured()
+      ? hasApprovedApplication
+        ? "Your application is approved. Your rental appears here once both parties sign the tenancy agreement."
+        : "Once both parties sign the tenancy agreement, your rental, payments and documents appear here."
+      : "Once an application is approved, your tenancy, payments and documents appear here.";
   const quick = [
     ["#/documents", "pdf", "Documents", "Agreements, receipts and ID"],
     ["#/payments", "wallet", "Payments", "Pay by bank transfer, get receipts"],
@@ -1249,25 +1325,33 @@ export async function rentalPage(ctx) {
     .slice(0, 5);
   const hero =
     act && l
-      ? `<section class="rf-card rf-hero"><img src="${esc(l.images?.[0] || l.thumb || "")}" alt=""><div class="rf-hero-in"><span class="rf-pill ok"><i></i>Active tenancy</span><h2>${esc(l.title)}</h2><p class="rf-loc">${icon("pin", 16)} ${esc(locOf(l))}</p>
-      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${ds ? dshort(ds) + " to " + dshort(de) : "—"}</b></div><div><small>Annual rent</small><b>${naira(act.rent || l.price)}</b></div><div><small>Service charge</small><b>${naira(l.service)} / year</b></div><div><small>Refundable deposit</small><b>${naira(l.deposit)}</b></div></div><a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a></div></section>`
-      : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: "Once an application is approved, your tenancy, payments and documents appear here.", action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
+      ? `<section class="rf-card rf-hero"><img src="${esc(l.images?.[0] || l.thumb || "")}" alt=""><div class="rf-hero-in"><span class="rf-pill ${rentalStatus === "active" ? "ok" : "warn"}"><i></i>${rentalStatus === "active" ? "Active tenancy" : "Approved · agreement pending"}</span><h2>${esc(l.title)}</h2><p class="rf-loc">${icon("pin", 16)} ${esc(locOf(l))}</p>
+      <div class="rf-hero-kv"><div><small>Tenancy term</small><b>${rentalStatus === "active" && ds ? dshort(ds) + " to " + dshort(de) : "Awaiting agreement"}</b></div><div><small>${rentLabel}</small><b>${naira(rentAmount)}${rentSuffix}</b></div><div><small>Service charge</small><b>${naira(serviceCharge)} / year</b></div><div><small>Refundable deposit</small><b>${naira(refundableDeposit)}</b></div></div>${rentalStatus === "active" ? `<a class="rf-card-link" href="#/myhome" style="margin-top:12px">Open My Home ${chevRight(14)}</a>` : `<a class="rf-card-link" href="#/applications" style="margin-top:12px">Review your application ${chevRight(14)}</a>`}</div></section>`
+      : `<section class="rf-card">${empty({ ic: "home", title: `${first ? esc(first) + ", you" : "You"} don’t have an active rental yet`, hint: emptyRentalHint, action: `<div class="rf-btns"><a class="btn primary" href="#/search">Find a home</a><a class="btn" href="#/applications">My applications</a></div>` })}</section>`;
   const a0 = l?.agent || null;
-  const checklist = act
+  const checklist = tenant || (!apiConfigured() && act)
     ? [
         ["Application approved", true],
-        ["Tenancy agreement added", docs.some((d) => d.type === "Agreement")],
+        [tenant ? "Tenancy agreement signed" : "Tenancy agreement added", tenant ? true : docs.some((d) => d.type === "Agreement")],
         ["First payment confirmed", paid > 0],
         ["Moved in", false],
         ["Renewal reminder set", false],
       ]
-    : [
-        ["Find a home", true],
-        ["Apply for a home", apps.length > 0],
-        ["Application approved", false],
-        ["Sign the tenancy agreement", false],
-        ["Move in", false],
-      ];
+    : rentalStatus === "agreement_pending"
+      ? [
+          ["Application approved", true],
+          ["Tenancy agreement prepared", false],
+          ["Review and sign agreement", false],
+          ["First payment confirmed", false],
+          ["Move in", false],
+        ]
+      : [
+          ["Find a home", true],
+          ["Apply for a home", apps.length > 0],
+          ["Application approved", hasApprovedApplication],
+          [apiConfigured() && hasApprovedApplication ? "Sign the tenancy agreement" : "Await application decision", false],
+          ["Move in", false],
+        ];
   const open = apps.filter((a) => /review|awaiting/i.test(a.status)).length,
     renew = de ? new Date(de.getTime() + 864e5) : null;
   return {
