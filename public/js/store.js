@@ -45,7 +45,7 @@ import {
   withdrawBackendOffer,
   getBackendOffer,
 } from "./api-rentals.js";
-import { toBackendApplicationPayload, toBackendApplicationViewModel } from "./api-rental-mapper.js";
+import {\n  toBackendApplicationPayload,\n  toBackendApplicationViewModel,\n  requireBackendApplicationId,\n} from "./api-rental-mapper.js";
 import {
   createBackendTenancyAgreement,
   listBackendTenancyAgreements,
@@ -561,19 +561,22 @@ export const ownerApplications = async (u) =>
     ? mapBackendApplications(await listBackendApplications({ owner: true }))
     : ownedDocs("applications", u?.uid);
 export const withdrawApplication = async (application) => {
-  if (apiConfigured() && application?._backend) return withdrawBackendApplication(application.id);
+  if (apiConfigured()) {
+    return withdrawBackendApplication(requireBackendApplicationId(application));
+  }
   return updateDoc(doc(db, "applications", application.id), {
     status: "Withdrawn",
     withdrawnAt: Date.now(),
   });
 };
 export const updateApplicationDecision = async (application, status) => {
-  if (apiConfigured() && application?._backend) {
+  if (apiConfigured()) {
+    const applicationId = requireBackendApplicationId(application);
     const value = { Shortlisted: "shortlisted", Approved: "approved", Rejected: "rejected" }[
       status
     ];
     if (!value) throw new Error("That application decision is not supported.");
-    return decideBackendApplication(application.id, value);
+    return decideBackendApplication(applicationId, value);
   }
   return updateDoc(doc(db, "applications", application.id), { status });
 };
